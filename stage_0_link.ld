@@ -2,7 +2,7 @@ ENTRY(_start)
 
 MEMORY
 {
-  stage0_ram (rwx) : ORIGIN = 0x4001C000, LENGTH = 16K
+  stage0_ram (rwx) : ORIGIN = 0x41FF0000, LENGTH = 0x00010000
 }
 
 __stack_top = ORIGIN(stage0_ram) + LENGTH(stage0_ram) - 16;

@@ -4,35 +4,6 @@
 #include <stdint.h>
 
 
-/*
- * BOOT MEMORY MAP
- *
- * EEPROM
- * ------
- * 0x00000000 - ...          Stage-0 ROM image
- * 0x00010000 - ...          Golden image slot 0
- * 0x00014000 - ...          Golden image slot 1
- *
- * FRAM1
- * -----
- * 0x00000000 - ...          Normal image slot 2
- * 0x00010000 - 0x000100FF   Metadata copy A
- * 0x00010100 - 0x000101FF   Metadata copy B
- *
- * FRAM2
- * -----
- * 0x00000000 - ...          Normal image slot 3
- *
- * Notes:
- * - Golden images are stored in EEPROM.
- * - Normal image slot 2 is stored in FRAM1.
- * - Normal image slot 3 is stored in FRAM2.
- * - Both metadata copies are stored in FRAM1.
- * - For EEPROM slots, base_addr is a CPU-visible memory-mapped address.
- * - For FRAM slots, base_addr is an internal FRAM address used by the SPI protocol.
- */
-
-
 /* Stage-0 boot image */
 #define EEPROM_STAGE0_BASE      0x00000000u
 
@@ -49,12 +20,12 @@
 
 
 /* Metadata A/B copies: internal FRAM1 addresses */
-#define FRAM_META_A_BASE        0x00010000u
-#define FRAM_META_B_BASE        0x00010100u
+#define FRAM_META_A_BASE        0x000FE000u
+#define FRAM_META_B_BASE        0x000FE100u
 
 /* SDRAM */
 #define EXEC_RAM_BASE           0x40000000u
-#define EXEC_RAM_MAX_SIZE       (72u * 1024u)
+#define EXEC_RAM_MAX_SIZE       0x01FF0000u
 
 
 #define IMAGE_MAGIC             0x494D4731u   /* "IMG1" */

@@ -1,32 +1,64 @@
 ---- BOOTLOADER ---------------------------------------------------------------------------------------------------
 
-**MEMORY MAP** 
-Non-volatile (EEPROM) [0x00000000 - 0x10000000] --> 1MB (mapped, 0x000000 - 0x3FFFFF unmapped --> 4MB)
-	0x00000000 - 0x00003FFF   Stage-0 ROM image          16 KB
-	0x00004000 - 0x0000FFFF   reserved                   48 KB
-	0x00010000 - 0x00013FFF   Golden image slot 0        16 KB
-	0x00014000 - ...          Free
+**MEMORY MAP**
+Non-volatile mapped SPI EEPROM window [0x00000000 - 0x000FFFFF] --> 1 MB mapped by SPIMCTRL
 
-Volatile memory map (SRAM) [0x40000000 - 0x4001FFFF] --> 128KB
-	0x40000000 - 0x40011FFF   Application execution area      72 KB
-	0x40012000 - 0x40015FFF   Normal image slot 0 (stored)    16 KB
-	0x40016000 - 0x40019FFF   Normal image slot 1 (stored)    16 KB
-	0x4001A000 - 0x4001A0FF   Metadata copy A                 256 B
-	0x4001A100 - 0x4001A1FF   Metadata copy B                 256 B
-	0x4001A200 - 0x4001BFFF   reserved						  7.5 KB
-	0x4001C000 - 0x4001FFFF   Stage-0 code/data/stack         16 KB
+    0x00000000 - ...          Stage-0 ROM image
+    0x00010000 - 0x00013FFF   Golden image slot 0        16 KB reserved
+    0x00014000 - 0x00017FFF   Golden image slot 1        16 KB reserved
+    0x00018000 - 0x000FFFFF   Reserved
+
+Non-volatile FRAM1 internal SPI address space
+Not CPU-pointer mapped. Accessed through SPIMCTRL FRAM READ/WRITE commands.
+
+    0x00000000 - 0x000FDFFF   Normal image slot 2
+    0x000FE000 - 0x000FE0FF   Metadata copy A            256 B
+    0x000FE100 - 0x000FE1FF   Metadata copy B            256 B
+    0x000FE200 - 0x000FFFFF   Reserved / free FRAM1      7680 B
+
+Non-volatile FRAM2 internal SPI address space
+Not CPU-pointer mapped. Accessed through SPIMCTRL FRAM READ/WRITE commands.
+
+    0x00000000 - ...          Normal image slot 3
+
+Volatile memory map, SDRAM [0x40000000 - 0x41FFFFFF] --> 32 MB
+
+    0x40000000 - 0x41FEFFFF   Application execution area
+                               Size: 0x01FF0000 bytes
+                               ≈ 31.94 MB
+
+    0x41FF0000 - 0x41FFFFFF   Stage-0 code/data/bss/stack
+                               Size: 0x00010000 bytes
+                               64 KB
+
+    Stage-0 stack top:         0x41FFFFF0
+    Software image stack top:  0x41FEFFF0
 
 
 **MEMORY USAGE**
-bootloader elf 	= 2280 bytes 
-   compressed 	= 1702 bytes
+Stage-0 bootloader ELF runtime usage:
+    .text       = 4324 bytes
+    .data       = 0 bytes
+    .bss        = 256 bytes
+    total       = 4580 bytes
 
-header 			= 32 bytes
-software image 	= 936 bytes
+Stage-0 mkprom2 ROM runtime content:
+    .text       = 11152 bytes
 
-mkprom2 .rom	= 10064 bytes (.text, runtime content)
-				= 29296 bytes (on disk, most debug sections)
+Stage-0 mkprom2 ROM file on disk:
+    file size   ≈ 30384 bytes
 
+Software slot image:
+    slot0.bin total    = 2340 bytes
+    image header       = 32 bytes
+    payload            = 2308 bytes
+
+Header format:
+    8 x uint32_t = 32 bytes
+
+Reserved execution space:
+    software image max = 0x01FF0000 bytes ≈ 31.94 MB
+    Stage-0 reserved   = 0x00010000 bytes = 64 KB
 
 
 **C-CODE**

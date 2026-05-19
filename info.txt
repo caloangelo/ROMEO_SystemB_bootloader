@@ -69,6 +69,7 @@ const image_header_t *hdr = (const image_header_t *)SLOT0_BASE_ADDR; -->
 	const image_header_t *hdr	I'm defining a variable pointer type, which points to a read-only (const) struct (image_header_t)
 	(const image_header_t *)SLOT0_BASE_ADDR		explicit cast from integer type (SLOT0_BASE_ADDR) to object pointer type (const image_header_t *)
 
+------ not up to date --------
 
 
 **LINKER SCRIPT** 

@@ -36,6 +36,10 @@ This abstraction is important because image validation, metadata loading, payloa
 ### 1.2 Storage read decision flow
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Read request: storage, address, length] --> B{Length is zero?}
     B -- yes --> Z[Return success]
@@ -73,6 +77,10 @@ From the caller's point of view, both paths return a buffer filled with bytes.
 ### 1.3 FRAM write decision flow
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Write request: storage, address, data, length] --> B{Length is zero?}
     B -- yes --> Z[Return success]
@@ -108,6 +116,10 @@ The write path is mainly used for metadata updates. Stage-0 is not currently des
 The SPIMCTRL interface is used in a very simple polling style:
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart LR
     A[Clear DONE flag] --> B[Write one byte to TX register]
     B --> C[Wait until DONE is set]
@@ -127,6 +139,10 @@ For a read transaction, transmitted bytes after the address are dummy bytes, and
 Metadata is stored as two copies: copy A and copy B.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Read metadata copy A] --> C{A valid?}
     B[Read metadata copy B] --> D{B valid?}
@@ -159,6 +175,10 @@ A metadata copy is considered valid only if:
 When metadata is written back, the code writes to the opposite copy:
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Need to persist metadata] --> B{Current active copy}
     B -- A --> C[Write new generation to copy B]
@@ -205,6 +225,10 @@ This separation is important. Stage-0 can verify that an image is structurally v
 A normal image is expected to confirm itself only when it was launched as a trial boot.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Software image starts] --> B[Initialize its runtime environment]
     B --> C[Load active metadata from FRAM]
@@ -242,6 +266,10 @@ This is useful because slots 2 and 3 may contain different update images, and th
 A failed pending boot is detected on the next Stage-0 run, not while the failed image is still executing.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 sequenceDiagram
     participant S0 as Stage-0
     participant MD as Metadata
@@ -275,6 +303,10 @@ With the current trial model, the number of pending attempts is controlled by `t
 A confirmed image can later decide that it is no longer healthy. In that case, the software image can call the runtime-failure reporting hook.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Application detects runtime failure] --> B[Load active metadata]
     B --> C{Metadata valid?}
@@ -303,6 +335,10 @@ The runtime-failure report does not immediately make the image invalid. It moves
 `SUSPECT` is an intermediate state between `CONFIRMED` and `INVALID`.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 stateDiagram-v2
     [*] --> CONFIRMED: image confirms successfully
     CONFIRMED --> SUSPECT: runtime failure reported
@@ -324,6 +360,10 @@ Functionally, this gives a previously good image a small recovery window after a
 Before the C bootloader logic runs, the startup assembly performs only the minimum required setup:
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[CPU starts Stage-0 image] --> B[Set Stage-0 stack pointer]
     B --> C[Clear .bss]
@@ -340,6 +380,10 @@ After this point, the code flow is controlled by the Stage-0 logic.
 ### 3.2 Full Stage-0 decision flow
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Stage-0 main starts] --> B[Load metadata copy A and B]
     B --> C{At least one valid metadata copy?}
@@ -385,6 +429,10 @@ The important idea is that Stage-0 does not jump directly after finding a valid 
 Every slot is validated independently before candidate selection.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Validate one slot] --> B[Read image header from slot storage]
     B --> C{Read succeeded?}
@@ -413,6 +461,10 @@ The validation result is used twice:
 After image validation, Stage-0 cleans up metadata before selecting a candidate.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[For each slot] --> B{Was boot_in_progress left set?}
     B -- yes, pending and last_booted_slot matches --> C[Mark as unconfirmed boot]
@@ -463,6 +515,10 @@ That last point is important: structural validity is necessary, but it is not th
 The current design rejects the case where more than one normal image is simultaneously marked `PENDING`.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Count normal slots in PENDING state] --> B{Pending count <= 1?}
     B -- yes --> C[No conflict]
@@ -480,6 +536,10 @@ This is conservative. It avoids guessing which update should win if metadata say
 Candidate selection is deliberately ordered.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Start candidate selection] --> B{Valid normal PENDING exists?}
     B -- yes --> BP[Select first matching PENDING normal slot]
@@ -509,6 +569,10 @@ Within the same priority class, the code scans slots in slot-index order. In the
 Before jumping to the selected image, Stage-0 updates metadata to record the boot attempt.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Selected boot slot] --> B{Slot role is normal?}
 
@@ -543,6 +607,10 @@ For suspect images, the counter is incremented before launching the image. This 
 Once the metadata has been persisted, Stage-0 performs the final boot transfer.
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Boot selected slot] --> B[Read image header from selected storage]
     B --> C{Read succeeded?}
@@ -566,26 +634,10 @@ The image was already validated earlier, so this final step is not a second poli
 The slot states can be summarized as follows.
 
 ```mermaid
-stateDiagram-v2
-    [*] --> EMPTY: no usable image expected
-    EMPTY --> PENDING: updater installs new normal image and metadata
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
 
-    PENDING --> CONFIRMED: image boots and self-confirms
-    PENDING --> PENDING: failed attempt, tries still available
-    PENDING --> INVALID: no tries left or image validation fails
 
-    CONFIRMED --> SUSPECT: application reports runtime failure
-    CONFIRMED --> INVALID: stored image later fails header/CRC validation
 
-    SUSPECT --> SUSPECT: retry below suspect limit
-    SUSPECT --> INVALID: suspect retry limit reached
-    SUSPECT --> INVALID: stored image later fails header/CRC validation
-
-    INVALID --> PENDING: external updater repairs/replaces image and metadata
-    INVALID --> [*]
-```
-
-```mermaid
 flowchart TD
     EMPTY[EMPTY<br/>No usable image expected]
 
@@ -617,6 +669,10 @@ Golden images are special: they do not require the same confirmation cycle. If a
 ### 5.1 Normal successful OTA update
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 sequenceDiagram
     participant UPD as External updater/test script
     participant MD as Metadata
@@ -639,6 +695,10 @@ Result: the update image becomes the preferred normal image.
 ### 5.2 Pending image fails before confirmation
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 sequenceDiagram
     participant S0 as Stage-0
     participant MD as Metadata
@@ -663,6 +723,10 @@ Result: the bootloader avoids trusting an image that never proved it could run.
 ### 5.3 Confirmed image reports runtime failure
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 sequenceDiagram
     participant APP as Confirmed image
     participant MD as Metadata
@@ -686,6 +750,10 @@ Result: a runtime failure does not immediately erase a previously confirmed imag
 ### 5.4 All normal images unsafe
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart TD
     A[Normal PENDING unavailable or invalid] --> B[Normal CONFIRMED unavailable or invalid]
     B --> C[Normal SUSPECT unavailable or over limit]
@@ -721,6 +789,10 @@ Result: the golden image is the final recovery path. If no valid golden exists e
 A compact way to read the whole bootloader is:
 
 ```mermaid
+ %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
+
+
+
 flowchart LR
     A[Storage layer] --> B[Metadata truth]
     B --> C[Image validation]

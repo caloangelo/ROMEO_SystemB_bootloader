@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include "boot_layout.h"
+#include "boot_public.h"
 
 void *memcpy(void *dst, const void *src, unsigned int n)
 {
@@ -17,21 +17,15 @@ void *memcpy(void *dst, const void *src, unsigned int n)
 
 /*
  * This binary is tied to one exact boot slot.
- * Change to 3u if this image is meant for normal slot 1.
- *
  * Slot map currently assumed:
  *   0 = golden 0
  *   1 = golden 1
  *   2 = normal 0
  *   3 = normal 1
- */
-
- 
+*/
 #ifndef THIS_IMAGE_SLOT
-#define THIS_IMAGE_SLOT 2u
+#error "THIS_IMAGE_SLOT must be defined at compile time" 
 #endif
-
-#define RUNTIME_FAIL_NONE 0u
 
 #define SPIMCTRL_BASE      0xFFF01000u
 
@@ -68,6 +62,7 @@ void *memcpy(void *dst, const void *src, unsigned int n)
 
 #define SPIM_STAT_DONE      (1u << 0)
 #define SPIM_STAT_BUSY      (1u << 1)
+#define SPIM_TIMEOUT_LOOPS  1000000u
 
 #define FRAM_CMD_WREN       0x06u
 #define FRAM_CMD_WRDI       0x04u
@@ -158,40 +153,73 @@ static void spim_clear_done(void)
 {
     SPIM_REG_STAT = SPIM_STAT_DONE;
 }
-
-static void spim_wait_done(void)
+static int spim_wait_done(void)
 {
+    uint32_t timeout = SPIM_TIMEOUT_LOOPS;
+
     while ((SPIM_REG_STAT & SPIM_STAT_DONE) == 0u) {
+        if (timeout == 0u) {
+            return 0;
+        }
+
+        --timeout;
     }
+
+    return 1;
 }
 
-static void spim_wait_not_busy(void)
+static int spim_wait_not_busy(void)
 {
+    uint32_t timeout = SPIM_TIMEOUT_LOOPS;
+
     while ((SPIM_REG_STAT & SPIM_STAT_BUSY) != 0u) {
+        if (timeout == 0u) {
+            return 0;
+        }
+
+        --timeout;
     }
+
+    return 1;
 }
+
 
 static void spim_user_select_cs(uint32_t ds, int cs_high)
 {
     SPIM_REG_CTRL = spim_build_ctrl(ds, 1, cs_high);
 }
-
-static void spim_user_exit(void)
+static int spim_user_exit(void)
 {
-    spim_wait_not_busy();
+    int ok;
+
+    ok = spim_wait_not_busy();
     SPIM_REG_CTRL = (SPIM_REG_CTRL & SPIM_CTRL_EAS);
-}
 
-static uint8_t spim_transfer_byte(uint8_t tx)
+    return ok;
+}
+static int spim_transfer_byte(uint8_t tx, uint8_t *out_rx)
 {
+    uint8_t dummy_rx;
+
+    if (out_rx == 0) {
+        out_rx = &dummy_rx;
+    }
+
     spim_clear_done();
 
     SPIM_REG_TX = (uint32_t)tx;
 
-    spim_wait_done();
-    spim_wait_not_busy();
+    if (!spim_wait_done()) {
+        return 0;
+    }
 
-    return (uint8_t)(SPIM_REG_RX & 0xFFu);
+    if (!spim_wait_not_busy()) {
+        return 0;
+    }
+
+    *out_rx = (uint8_t)(SPIM_REG_RX & 0xFFu);
+
+    return 1;
 }
 
 static void fram_begin(void)
@@ -204,18 +232,35 @@ static void fram_end(void)
     spim_user_select_cs(METADATA_FRAM_DS, 1);
 }
 
-static void fram_write_enable(void)
+static int fram_write_enable(void)
 {
     fram_begin();
-    (void)spim_transfer_byte(FRAM_CMD_WREN);
-    fram_end();
-}
 
-static void fram_send_24bit_addr(uint32_t addr)
+    if (!spim_transfer_byte(FRAM_CMD_WREN, 0)) {
+        fram_end();
+        (void)spim_user_exit();
+        return 0;
+    }
+
+    fram_end();
+
+    return 1;
+}
+static int fram_send_24bit_addr(uint32_t addr)
 {
-    (void)spim_transfer_byte((uint8_t)((addr >> 16) & 0xFFu));
-    (void)spim_transfer_byte((uint8_t)((addr >> 8) & 0xFFu));
-    (void)spim_transfer_byte((uint8_t)(addr & 0xFFu));
+    if (!spim_transfer_byte((uint8_t)((addr >> 16) & 0xFFu), 0)) {
+        return 0;
+    }
+
+    if (!spim_transfer_byte((uint8_t)((addr >> 8) & 0xFFu), 0)) {
+        return 0;
+    }
+
+    if (!spim_transfer_byte((uint8_t)(addr & 0xFFu), 0)) {
+        return 0;
+    }
+
+    return 1;
 }
 
 static int fram_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
@@ -228,17 +273,34 @@ static int fram_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 
     fram_begin();
 
-    (void)spim_transfer_byte(FRAM_CMD_READ);
-    fram_send_24bit_addr(addr);
+    if (!spim_transfer_byte(FRAM_CMD_READ, 0)) {
+        fram_end();
+        (void)spim_user_exit();
+        return 0;
+    }
+
+    if (!fram_send_24bit_addr(addr)) {
+        fram_end();
+        (void)spim_user_exit();
+        return 0;
+    }
 
     while (len != 0u) {
-        *data = spim_transfer_byte(0x00u);
+        if (!spim_transfer_byte(0x00u, data)) {
+            fram_end();
+            (void)spim_user_exit();
+            return 0;
+        }
+
         ++data;
         --len;
     }
 
     fram_end();
-    spim_user_exit();
+
+    if (!spim_user_exit()) {
+        return 0;
+    }
 
     return 1;
 }
@@ -251,21 +313,40 @@ static int fram_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 
     spim_user_select_cs(METADATA_FRAM_DS, 1);
 
-    fram_write_enable();
+    if (!fram_write_enable()) {
+        return 0;
+    }
 
     fram_begin();
 
-    (void)spim_transfer_byte(FRAM_CMD_WRITE);
-    fram_send_24bit_addr(addr);
+    if (!spim_transfer_byte(FRAM_CMD_WRITE, 0)) {
+        fram_end();
+        (void)spim_user_exit();
+        return 0;
+    }
+
+    if (!fram_send_24bit_addr(addr)) {
+        fram_end();
+        (void)spim_user_exit();
+        return 0;
+    }
 
     while (len != 0u) {
-        (void)spim_transfer_byte(*data);
+        if (!spim_transfer_byte(*data, 0)) {
+            fram_end();
+            (void)spim_user_exit();
+            return 0;
+        }
+
         ++data;
         --len;
     }
 
     fram_end();
-    spim_user_exit();
+
+    if (!spim_user_exit()) {
+        return 0;
+    }
 
     return 1;
 }
@@ -342,10 +423,10 @@ static int metadata_is_valid(const boot_metadata_t *md)
     return 1;
 }
 
-static int read_metadata_copy(const boot_metadata_desc_t *desc,
+static int read_metadata_copy(uint32_t base_addr,
                               boot_metadata_t *out_md)
 {
-    if (!fram_read_bytes(desc->base_addr,
+    if (!fram_read_bytes(base_addr,
                          (uint8_t *)out_md,
                          (uint32_t)sizeof(boot_metadata_t))) {
         return 0;
@@ -361,8 +442,8 @@ static int load_active_metadata(boot_metadata_t *out_md, uint32_t *out_active_sl
     int a_valid;
     int b_valid;
 
-    a_valid = read_metadata_copy(&g_boot_metadata_a, &md_a);
-    b_valid = read_metadata_copy(&g_boot_metadata_b, &md_b);
+    a_valid = read_metadata_copy(FRAM_META_A_BASE, &md_a);
+    b_valid = read_metadata_copy(FRAM_META_B_BASE, &md_b);
 
     if (a_valid && b_valid) {
         if (md_a.generation_counter >= md_b.generation_counter) {
@@ -394,20 +475,20 @@ static int load_active_metadata(boot_metadata_t *out_md, uint32_t *out_active_sl
 static int persist_metadata(boot_metadata_t *md, uint32_t *io_active_slot)
 {
     uint32_t dst_slot;
-    const boot_metadata_desc_t *dst_desc;
+    uint32_t dst_addr;
 
     if (*io_active_slot == META_SLOT_A) {
         dst_slot = META_SLOT_B;
-        dst_desc = &g_boot_metadata_b;
+        dst_addr = FRAM_META_B_BASE;
     } else {
         dst_slot = META_SLOT_A;
-        dst_desc = &g_boot_metadata_a;
+        dst_addr = FRAM_META_A_BASE;
     }
 
     md->generation_counter += 1u;
     finalize_metadata_crc(md);
 
-    if (!fram_write_bytes(dst_desc->base_addr,
+    if (!fram_write_bytes(dst_addr,
                           (const uint8_t *)md,
                           (uint32_t)sizeof(boot_metadata_t))) {
         g_metadata_error = 1u;

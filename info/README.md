@@ -54,6 +54,7 @@ The bootloader uses four logical image slots.
 | 3 | Normal | FRAM2 | `0x00000000` | update image |
 
 `BOOT_SLOT2_BASE` and `BOOT_SLOT3_BASE` are both `0x00000000` because they refer to two different FRAM devices, not to the same CPU address space.
+Slot capacity is checked before CRC/copy. Golden slots are currently limited to `0x4000 - sizeof(image_header_t)` bytes each. Normal slot 2 is limited by the FRAM1 metadata area starting at `0x000FE000`; normal slot 3 can use the FRAM2 device area minus the image header.
 
 Metadata is stored in FRAM1:
 
@@ -63,6 +64,10 @@ Metadata is stored in FRAM1:
 | B | FRAM1 | `0x000FE100` | 256 B |
 
 EEPROM reads are performed through the SPIMCTRL memory-mapped AHB window. FRAM reads and writes are performed as explicit SPI transactions using SPIMCTRL user mode.
+
+Low-level storage access is range-checked before the hardware transaction is attempted. FRAM accesses are limited to the 1 MiB FRAM device address space, and EEPROM mapped reads are limited to the 1 MiB SPIMCTRL mapped SPI window. Out-of-range accesses fail cleanly instead of wrapping, clamping, or touching unintended addresses.
+
+A storage transaction failure is not treated as proof of image corruption. If a header read, payload CRC read, or final payload copy fails because storage access failed, the slot is removed from the current boot candidate set for this Stage-0 run, but its metadata state is not permanently changed to `INVALID` only for that reason.
 
 ---
 
@@ -86,15 +91,23 @@ Stack tops:
 
 | File | Purpose |
 |---|---|
-| `boot_layout.h` | Shared memory map, image header format, metadata format, slot descriptors, slot states, fail reasons. |
-| `stage_0_start.S` | Stage-0 startup code: sets stack pointer, clears `.bss`, calls `stage0_main()`, then hangs if it returns. |
-| `stage_0_link.ld` | Links Stage-0 into the top 64 KB of SDRAM at `0x41FF0000`. |
-| `stage_0_bootloader.c` | Main Stage-0 implementation: storage access, image validation, metadata handling, slot selection, image loading and jump. |
-| `sw_img_start.S` | Test/software-image startup code: sets stack pointer, clears `.bss`, calls `main()`, then hangs if it returns. |
-| `sw_img_links.ld` | Links the software image at `0x40000000`, inside the application execution area. |
-| `sw_img_0.c` | Test application image: slot-specific self-confirmation, runtime-failure reporting hook, GPIO/LED blink loop. |
-| `info.txt` | Lab/design notes, measured sizes, memory-map notes, CRC notes, and explanatory comments. See “Relationship with `info.txt`”. |
-| `grmon_info_REG.txt` | GRMON evidence for the current hardware memory map and SPIMCTRL register map. |
+| `inc/boot_public.h` | Public ABI shared by Stage-0 and software images: image header, metadata format, slot IDs, states, fail reasons, metadata addresses. |
+| `inc/boot_layout.h`, `src/boot_layout.c` | Stage-0-private physical slot layout, storage IDs, slot descriptors, and metadata copy descriptors. |
+| `src/stage_0_start.S` | Stage-0 startup: sets stack, clears `.bss`, calls the Stage-0 main function, then hangs if it returns. |
+| `src/stage0_main.c` | Top-level Stage-0 boot sequence: metadata load/recovery, slot validation, policy selection, metadata persist, and image launch. |
+| `src/boot_metadata.c` | Metadata validation, CRC, mirrored-copy selection, ping-pong persistence, state normalization, pending-boot recovery. |
+| `src/boot_policy.c` | Boot-candidate selection and metadata preparation before booting a selected slot. |
+| `src/boot_image.c` | Image-header validation, payload CRC validation, payload copy to RAM, and final jump to entry address. |
+| `src/storage.c` | Generic storage dispatch layer for EEPROM, FRAM1, and FRAM2. |
+| `src/eeprom.c` | EEPROM read access through the SPIMCTRL memory-mapped SPI window. EEPROM writes are unsupported. |
+| `src/fram.c`, `src/spimctrl.c` | Explicit SPIMCTRL user-mode transactions for FRAM reads/writes. |
+| `src/boot_cache.c` | Placeholder for LEON3 cache synchronization before jumping to the loaded image. |
+| `src/crc32.c`, `src/boot_mem.c` | Freestanding CRC-32 and minimal memory helper code. |
+| `sw_img_start.S`, `sw_img_links.ld`, `sw_img_0.c` | Test software image startup, linker script, self-confirmation logic, runtime-failure hook, and LED blink loop. |
+| `stage_0_link.ld` | Links Stage-0 into the top 64 KiB of SDRAM. |
+| `info/` | Lab notes and historical design notes. Source files and linker scripts are authoritative when notes differ. |
+
+`boot_public.h` is the only boot header intended to be shared with future application images. `boot_layout.h` is Stage-0-private and should not be included by RTEMS/application-side code unless strictly necessary.
 
 ---
 
@@ -118,7 +131,6 @@ typedef struct {
 Required values:
 
 - `magic = 0x494D4731` (`"IMG1"`)
-- `header_version = 1`
 - `image_size_bytes > 0`
 - `image_size_bytes <= EXEC_RAM_MAX_SIZE`
 - `load_addr = 0x40000000`
@@ -192,6 +204,19 @@ Slot states:
 | `SUSPECT` | Image was previously confirmed but later reported a runtime failure. |
 | `INVALID` | Slot must not be selected unless repaired/reinitialized. |
 
+Slot fail reasons:
+
+| Fail reason | Meaning |
+|---|---|
+| `FAIL_REASON_NONE` | No recorded failure. |
+| `FAIL_REASON_META_INVALID` | Metadata was invalid or had to be regenerated/repaired. |
+| `FAIL_REASON_IMAGE_BAD_HEADER` | The image header was successfully read, but its contents were structurally invalid. |
+| `FAIL_REASON_IMAGE_BAD_CRC` | The payload was successfully read, but the computed CRC did not match the header CRC. |
+| `FAIL_REASON_UNCONFIRMED_BOOT` | A pending image was launched but did not confirm itself before the next Stage-0 run. |
+| `FAIL_REASON_STORAGE_IO` | A storage read/write transaction failed. This is not treated as proof that the stored image contents are corrupt. |
+
+Only structural image failures, such as invalid header contents or payload CRC mismatch, cause the slot to be marked `INVALID`. Storage I/O failures prevent the slot from being used in the current boot attempt, but do not permanently invalidate the slot by themselves.
+
 ---
 
 ## Stage-0 boot flow
@@ -201,15 +226,26 @@ At boot, `stage0_main()` performs the following sequence:
 1. Load metadata copy A and B from FRAM.
 2. Select the valid metadata copy with the highest generation counter.
 3. If both metadata copies are invalid, create default metadata and persist it.
-4. Validate every image slot by checking header fields and payload CRC.
-5. Recover from incomplete pending boots by clearing `boot_in_progress` and updating fail reasons.
-6. Normalize impossible or unsafe states, such as pending slots with no tries remaining.
-7. Invalidate slots whose image header or payload CRC is bad.
-8. Reject the case where multiple normal slots are simultaneously marked `PENDING`.
-9. Select the best boot candidate.
-10. Persist metadata before jumping to the selected image.
-11. Copy the selected payload to `0x40000000`.
-12. Jump to the image entry address.
+4. Validate every image slot by reading the image header and computing the payload CRC.
+5. Distinguish structural image failures from storage I/O failures:
+   - invalid header contents are reported as bad header;
+   - payload CRC mismatch is reported as bad CRC;
+   - failed storage transactions are reported as storage I/O failures.
+6. Recover from incomplete pending boots by clearing `boot_in_progress` and updating fail reasons.
+7. Normalize impossible or unsafe states, such as pending slots with no tries remaining or suspect slots above the retry limit.
+8. Invalidate slots whose image header contents or payload CRC are structurally bad.
+9. Do not permanently invalidate a slot only because of a storage I/O failure; instead, remove it from the current boot candidate set.
+10. Reject the case where multiple normal slots are simultaneously marked `PENDING`.
+11. Select the best boot candidate.
+12. Prepare metadata for the selected boot: decrement pending tries, set `boot_in_progress` for pending normal images, update suspect counters when needed, and update `last_booted_slot`.
+13. Persist metadata before launching. If a normal-image boot attempt cannot be recorded, Stage-0 falls back to a valid golden image instead of booting the unrecorded normal attempt.
+14. Re-read the selected image header before the final transfer.
+15. Copy the selected payload to `0x40000000`.
+16. Recompute CRC over the copied RAM payload.
+17. Run the pre-jump cache-sync hook.
+18. Jump to the image entry address.
+19. If the final header read, payload copy, or RAM CRC check fails before the jump, return failure to `stage0_main()` and try a valid golden fallback if available.
+
 
 Boot priority:
 
@@ -218,6 +254,16 @@ Boot priority:
 3. valid normal `SUSPECT` image below the suspect boot limit;
 4. valid golden image;
 5. hang if no valid image exists.
+
+### Final launch failure behavior
+
+Image validation is performed before candidate selection, but Stage-0 still re-checks the image during the final launch path. This protects against failures that occur between the first validation pass and the final payload copy.
+
+If `boot_image_from_slot()` fails before jumping to the image, it returns failure to `stage0_main()` instead of hanging immediately. Stage-0 then removes that slot from the current candidate set and tries a valid golden fallback if one exists.
+
+If the failure was caused by storage I/O, Stage-0 rolls back the semantic prelaunch bookkeeping for that slot, while preserving metadata-generation ordering so the rollback metadata copy is newer than the failed prelaunch copy.
+
+If no valid fallback remains, Stage-0 hangs intentionally rather than jumping to unknown or partially copied code.
 
 ---
 
@@ -247,6 +293,7 @@ report_runtime_failure(runtime_fail_reason);
 ```
 
 This marks the slot as `SUSPECT`. Stage-0 tracks repeated suspect boots using `runtime_reset_count`; once the suspect boot limit is reached, the slot is normalized to `INVALID`.
+Current limitation: unexpected resets of already `CONFIRMED` images are not detected unless the running image explicitly reports a runtime failure. `boot_in_progress` is currently used for `PENDING` confirmation attempts, not as a watchdog marker for every confirmed-image boot.
 
 ---
 
@@ -290,6 +337,7 @@ FRAM reads are implemented as:
 6. deassert chip select.
 
 Stage-0 can read from EEPROM and FRAM, but EEPROM writes from Stage-0 are intentionally not implemented.
+Stage-0 SPIMCTRL transfers use timeout-based waits and return failure instead of blocking forever. The test image metadata-confirmation path should follow the same rule, so a failed FRAM transaction prevents confirmation but does not intentionally hang the application.
 
 ---
 
@@ -300,6 +348,7 @@ This code is freestanding bare-metal code. It should be built without the standa
 Typical compiler/linker properties:
 
 - target toolchain: `sparc-rtems-*`
+- C dialect: build as C99/GNU99, preferably with `-std=gnu99`
 - soft-float build: `-msoft-float`
 - freestanding build: `-ffreestanding -fno-builtin`
 - no standard runtime: `-nostdlib -nostartfiles`
@@ -341,6 +390,10 @@ Some parts of `info.txt` are historical notes and may become stale when linker s
 
 ## Current limitations / TODO
 
-- Stage-0 does not write firmware images to EEPROM.
-- The test application is slot-specific through `THIS_IMAGE_SLOT`; build separate images with the correct value for each normal slot.
+
 - The current `RUNTIME_FAIL_TEST` path is present but commented in the LED-blink test loop.
+
+- `boot_cache_sync_before_jump()` is currently a placeholder. Final LEON3 handoff should flush/clean D-cache as needed and invalidate I-cache before jumping to copied RAM code.
+- Confirmed-image unexpected resets are not automatically detected unless the application explicitly calls `report_runtime_failure()`.
+- If both normal slots are `CONFIRMED`, the current policy selects the first valid confirmed normal slot in slot order.
+- The test application is slot-specific through `THIS_IMAGE_SLOT`; build separate images with the correct value through the compiler for each normal slot. 

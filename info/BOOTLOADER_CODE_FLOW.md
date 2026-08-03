@@ -5,14 +5,16 @@ It is not a replacement for the main `README.md`: the README explains the global
 
 The code can be understood as three cooperating layers:
 
-1. **FRAM / storage interface**  
-   Low-level access to EEPROM, FRAM1, FRAM2, and mirrored metadata.
+1. **Storage / SPIMCTRL interface**  
+   Low-level access to EEPROM, FRAM1, FRAM2, and mirrored metadata. Stage-0 uses the split `storage.c`, `eeprom.c`, `fram.c`, and `spimctrl.c` layers.
 
 2. **Software-image confirmation and runtime-failure reporting**  
    Logic executed by the loaded software image to confirm itself or mark itself as suspect.
 
 3. **Main Stage-0 OTA decision flow**  
    Metadata loading, image validation, state normalization, slot selection, fallback, payload copy, and jump.
+
+The test software image does not reuse Stage-0 source modules. It has its own minimal FRAM/metadata code and shares only the public ABI definitions from `boot_public.h`.
 
 ---
 
@@ -39,30 +41,38 @@ This abstraction is important because image validation, metadata loading, payloa
  %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
 
 
-
 flowchart TD
     A[Read request: storage, address, length] --> B{Length is zero?}
     B -- yes --> Z[Return success]
-    B -- no --> C{Storage type}
+    B -- no --> C{Buffer pointer valid?}
+    C -- no --> X[Return failure]
+    C -- yes --> D{Requested range inside device/window?}
 
-    C -- EEPROM --> D[Exit SPIMCTRL user mode]
-    D --> E[Read bytes through memory-mapped SPI window]
-    E --> Z
+    D -- no --> X
+    D -- yes --> E{Storage type}
 
-    C -- FRAM1 / FRAM2 --> F[Convert storage type to SPIMCTRL device-select bits]
-    F --> G{Device-select valid?}
-    G -- no --> X[Exit user mode and return failure]
-    G -- yes --> H[Enter SPIMCTRL user mode with CS high]
-    H --> I[Assert CS low]
-    I --> J[Send FRAM READ opcode]
-    J --> K[Send 24-bit FRAM internal address]
-    K --> L[Transmit dummy bytes to generate SPI clock]
-    L --> M[Collect received bytes from RX register]
-    M --> N[Deassert CS high]
-    N --> O[Exit SPIMCTRL user mode]
-    O --> Z
+    E -- EEPROM --> F[Exit SPIMCTRL user mode]
+    F --> G[Read bytes through memory-mapped SPI window]
+    G --> H{Read completed?}
+    H -- yes --> Z
+    H -- no --> X
 
-    C -- unsupported --> X
+    E -- FRAM1 / FRAM2 --> I[Convert storage type to SPIMCTRL device-select bits]
+    I --> J{Device-select valid?}
+    J -- no --> X
+    J -- yes --> K[Enter SPIMCTRL user mode with CS high]
+    K --> L[Assert CS low]
+    L --> M[Send FRAM READ opcode]
+    M --> N[Send 24-bit FRAM internal address]
+    N --> O[Transmit dummy bytes to generate SPI clock]
+    O --> P[Collect received bytes from RX register]
+    P --> Q[Deassert CS high]
+    Q --> R[Exit SPIMCTRL user mode]
+    R --> S{Transaction completed?}
+    S -- yes --> Z
+    S -- no --> X
+
+    E -- unsupported --> X
 ```
 
 The key point is that EEPROM and FRAM reads are intentionally different:
@@ -71,6 +81,7 @@ The key point is that EEPROM and FRAM reads are intentionally different:
 - **FRAM read:** the bootloader explicitly drives the SPI command sequence: select device, send `READ`, send address, clock data out with dummy bytes, then exit the transaction.
 
 From the caller's point of view, both paths return a buffer filled with bytes.
+The storage layer rejects invalid ranges before starting the transaction. This is important because FRAM commands use 24-bit internal addresses; an unchecked out-of-range address could otherwise produce unintended device accesses or wrapping behavior. The bootloader treats such access as a failed storage operation, not as a corrupted image.
 
 ---
 
@@ -80,40 +91,47 @@ From the caller's point of view, both paths return a buffer filled with bytes.
  %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
 
 
-
 flowchart TD
     A[Write request: storage, address, data, length] --> B{Length is zero?}
     B -- yes --> Z[Return success]
-    B -- no --> C{Storage type}
+    B -- no --> C{Buffer pointer valid?}
+    C -- no --> X[Return failure]
+    C -- yes --> D{Requested range inside FRAM device?}
 
-    C -- FRAM1 / FRAM2 --> D[Convert storage type to device-select bits]
-    D --> E{Device-select valid?}
-    E -- no --> X[Exit user mode and return failure]
-    E -- yes --> F[Enter user mode with CS high]
-    F --> G[Assert CS low]
-    G --> H[Send WREN opcode]
-    H --> I[Deassert CS high]
-    I --> J[Assert CS low again]
-    J --> K[Send WRITE opcode]
-    K --> L[Send 24-bit FRAM internal address]
-    L --> M[Send data bytes]
-    M --> N[Deassert CS high]
-    N --> O[Exit user mode]
-    O --> Z[Return success]
+    D -- no --> X
+    D -- yes --> E{Storage type}
 
-    C -- EEPROM --> Y[EEPROM write intentionally unsupported]
+    E -- FRAM1 / FRAM2 --> F[Convert storage type to device-select bits]
+    F --> G{Device-select valid?}
+    G -- no --> X
+    G -- yes --> H[Enter user mode with CS high]
+    H --> I[Assert CS low]
+    I --> J[Send WREN opcode]
+    J --> K[Deassert CS high]
+    K --> L[Assert CS low again]
+    L --> M[Send WRITE opcode]
+    M --> N[Send 24-bit FRAM internal address]
+    N --> O[Send data bytes]
+    O --> P[Deassert CS high]
+    P --> Q[Exit user mode]
+    Q --> R{Transaction completed?}
+    R -- yes --> Z
+    R -- no --> X
+
+    E -- EEPROM --> Y[EEPROM write intentionally unsupported]
     Y --> X
 
-    C -- unsupported --> X
+    E -- unsupported --> X
 ```
 
 The write path is mainly used for metadata updates. Stage-0 is not currently designed to rewrite the EEPROM from inside the bootloader. This is intentional: golden images live in EEPROM, while update state and normal image metadata are maintained in FRAM.
+FRAM metadata writes fail cleanly if the address range is outside the device, if the storage ID is invalid, or if a SPIMCTRL timeout occurs. The caller decides whether that failure is recoverable. Stage-0 never silently clamps or wraps writes.
 
 ---
 
 ### 1.4 Byte transfer model
 
-The SPIMCTRL interface is used in a very simple polling style:
+The SPIMCTRL interface is used in a polling style with timeout protection:
 
 ```mermaid
  %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
@@ -122,15 +140,19 @@ The SPIMCTRL interface is used in a very simple polling style:
 
 flowchart LR
     A[Clear DONE flag] --> B[Write one byte to TX register]
-    B --> C[Wait until DONE is set]
-    C --> D[Wait until BUSY is clear]
+    B --> C[Wait until DONE is set or timeout]
+    C --> D[Wait until BUSY is clear or timeout]
     D --> E[Read low byte from RX register]
 ```
+
+
 
 This is repeated for every command byte, address byte, payload byte, or dummy byte.
 
 For a write transaction, the returned RX byte is ignored.  
 For a read transaction, transmitted bytes after the address are dummy bytes, and the useful data comes back from the RX register.
+
+If a Stage-0 SPIMCTRL wait times out, the transfer returns failure. Higher-level FRAM read/write code then deasserts chip select, exits user mode where possible, and propagates failure upward instead of blocking forever.
 
 ---
 
@@ -216,6 +238,7 @@ Stage-0 and the loaded software image have different responsibilities.
 - confirm only its own slot;
 - report later runtime failures if it detects that it is unhealthy.
 
+If the software image cannot read or write metadata because the FRAM/SPIMCTRL transaction fails, it must not confirm itself. The safe behavior is to continue running without modifying metadata; on the next reset, Stage-0 will still treat the image as unconfirmed.
 This separation is important. Stage-0 can verify that an image is structurally valid, but it cannot know whether the application is healthy after launch. The confirmation step gives the application a chance to say: “I booted successfully far enough to be trusted.”
 
 ---
@@ -258,6 +281,8 @@ flowchart TD
 The slot-specific check prevents a software image built for one slot from accidentally confirming another slot. For example, a binary built with `THIS_IMAGE_SLOT = 2` will only confirm slot 2 if Stage-0 also recorded slot 2 as the last booted slot.
 
 This is useful because slots 2 and 3 may contain different update images, and the confirmation must be tied to the exact slot that was selected by Stage-0.
+
+If metadata loading, metadata validation, or metadata persistence fails during self-confirmation, the image leaves metadata unchanged and continues normal execution. This prevents a partial or failed FRAM transaction from falsely confirming the image.
 
 ---
 
@@ -327,6 +352,7 @@ flowchart TD
 ```
 
 The runtime-failure report does not immediately make the image invalid. It moves the slot into the `SUSPECT` state. Stage-0 then controls how many additional suspect boots are allowed.
+If the runtime-failure report cannot be persisted, Stage-0 will not see the `SUSPECT` transition on the next boot. Runtime-failure reporting is therefore useful only when the metadata write succeeds.
 
 ---
 
@@ -383,7 +409,6 @@ After this point, the code flow is controlled by the Stage-0 logic.
  %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
 
 
-
 flowchart TD
     A[Stage-0 main starts] --> B[Load metadata copy A and B]
     B --> C{At least one valid metadata copy?}
@@ -395,12 +420,12 @@ flowchart TD
     C -- yes --> F
 
     F --> G[For each slot: read header and validate header fields]
-    G --> H[For each slot: compute payload CRC ]
-    H --> I[Record valid / invalid result for each slot]
+    G --> H[For each slot: compute payload CRC]
+    H --> I[Record valid / invalid result and failure reason]
 
     I --> J[Recover incomplete pending boots]
     J --> K[Normalize unsafe slot states]
-    K --> L[Invalidate slots with bad header or bad CRC]
+    K --> L[Apply image-validation results]
     L --> M[Reject multiple simultaneous normal PENDING slots]
 
     M --> N{Did metadata change?}
@@ -410,17 +435,42 @@ flowchart TD
 
     P --> Q{Candidate exists?}
     Q -- no --> Z[Hang forever]
-    Q -- yes --> R[Prepare metadata for selected slot]
-    R --> S[Persist pre-boot metadata]
-    S --> T[Read selected image header again]
-    T --> U[Copy selected payload to execution address]
-    U --> V[Jump to image entry address]
-    V --> W{Image returns?}
-    W -- yes --> Z
-    W -- no --> X[Image owns execution]
+    Q -- yes --> R[Save rollback metadata copy]
+    R --> S[Prepare temporary pre-boot metadata]
+    S --> T{Persist temporary pre-boot metadata succeeds?}
+
+    T -- no, selected slot is normal --> GF{Valid golden fallback exists?}
+    GF -- no --> Z
+    GF -- yes --> P2[Select golden fallback and retry loop]
+
+    T -- no, selected slot is golden --> U[Attempt final launch anyway]
+    T -- yes --> U[Attempt final launch]
+
+    P2 --> R
+
+    U --> V{Final launch succeeds?}
+    V -- yes --> W[Control passed to image; should not return]
+    V -- no --> X[Remove failed slot from current candidates]
+    X --> Y{Failure was storage I/O?}
+    Y -- yes --> RB[Rollback semantic prelaunch bookkeeping]
+    Y -- no --> AR[Record structural image failure]
+    RB --> PF[Persist failure metadata if changed]
+    AR --> PF
+    PF --> GF2{Valid golden fallback exists?}
+    GF2 -- yes --> P2
+    GF2 -- no --> Z
+
+    W --> RET{Image returns unexpectedly?}
+    RET -- yes --> Z
 ```
 
-The important idea is that Stage-0 does not jump directly after finding a valid image. It first repairs and normalizes metadata, then persists the updated boot attempt state, and only then copies and jumps to the selected payload.
+The important idea is that Stage-0 does not jump directly after finding a valid image. It first repairs and normalizes metadata, then prepares and persists the boot-attempt state, and only then performs the final payload transfer.
+
+Stage-0 must not boot a normal image if the normal boot attempt could not be recorded in metadata. In that case, it falls back to a valid golden image. For golden fallback, the metadata write is useful but not mandatory because golden images do not require confirmation.
+
+The final launch path can still fail after the earlier validation pass. For example, the final header read, final payload copy, or RAM CRC check may fail. In that case, `boot_image_from_slot()` returns failure to `stage0_main()`. Stage-0 removes that slot from the current candidate set and tries a valid golden fallback if available.
+
+If the launch failure is a storage I/O failure, Stage-0 does not treat it as proof of image corruption. It rolls back the semantic prelaunch changes for that slot, records `FAIL_REASON_STORAGE_IO` if possible, and preserves metadata generation ordering so the rollback copy wins over the failed prelaunch copy.
 
 ---
 
@@ -432,28 +482,30 @@ Every slot is validated independently before candidate selection.
  %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
 
 
-
 flowchart TD
     A[Validate one slot] --> B[Read image header from slot storage]
     B --> C{Read succeeded?}
-    C -- no --> X[Invalid: bad header]
+    C -- no --> SIO[Validation failed: storage I/O]
     C -- yes --> D{Header fields valid?}
-    D -- no --> X
+    D -- no --> BH[Validation failed: bad header]
     D -- yes --> E[Locate payload immediately after header]
     E --> F[Read payload in chunks]
-    F --> G[Update CRC over payload bytes]
-    G --> H{Computed CRC equals header CRC?}
-    H -- no --> Y[Invalid: bad CRC]
-    H -- yes --> Z[Slot image is structurally valid]
+    F --> G{All payload reads succeeded?}
+    G -- no --> SIO
+    G -- yes --> H[Update CRC over payload bytes]
+    H --> I{Computed CRC equals header CRC?}
+    I -- no --> BC[Validation failed: bad CRC]
+    I -- yes --> Z[Slot image is structurally valid]
 ```
 
 Header validation checks whether the image looks executable for this system. CRC validation checks whether the payload stored after the header is still exactly the payload that was packaged.
 
-The validation result is used twice:
+The validation result distinguishes two different classes of failure:
 
-1. to repair metadata for slots whose stored image is corrupted;
-2. to prevent corrupted slots from being selected as boot candidates.
+1. **Structural image failure:** the header was read but its contents are invalid, or the payload was read but the CRC does not match. These failures prove that the stored image is not usable and the slot can be marked `INVALID`.
+2. **Storage I/O failure:** the bootloader could not complete a storage transaction. This prevents the slot from being used in the current boot attempt, but it does not prove that the stored image contents are corrupt.
 
+This distinction prevents a transient SPIMCTRL/FRAM/EEPROM access problem from permanently invalidating an otherwise valid slot.
 ---
 
 ### 3.4 Metadata repair and normalization flow
@@ -489,10 +541,11 @@ flowchart TD
 
     M --> O[Apply image validation result]
     N --> O
-    O --> P{Image header/CRC invalid?}
-    P -- yes --> Q[Set slot INVALID and store image fail reason]
-    P -- no, golden slot --> R[Force golden slot to CONFIRMED]
-    P -- no, normal slot --> S[Keep normal state]
+    O --> P{Image validation result?}
+    P -- bad header or bad CRC --> Q[Set slot INVALID and store image fail reason]
+    P -- storage I/O failure --> T[Keep slot state; record STORAGE_IO reason only]
+    P -- valid golden slot --> R[Force golden slot to CONFIRMED]
+    P -- valid normal slot --> S[Keep normal state]
 ```
 
 This phase is where the bootloader prevents unsafe metadata from influencing the boot decision.
@@ -502,7 +555,8 @@ Key behaviors:
 - A pending image that reset before confirmation is treated as an incomplete trial boot.
 - A pending image with no tries left is invalidated.
 - A suspect image that has already been retried enough times is invalidated.
-- A slot with a bad image header or bad payload CRC is invalidated regardless of its previous state.
+- A slot with a structurally bad image header or bad payload CRC is invalidated regardless of its previous state.
+- A slot with a storage I/O failure is not permanently invalidated only for that reason; it is removed from the current boot candidate set by `stage0_main()`.
 - A valid golden slot is forced into a known safe metadata state.
 - A valid normal slot keeps its existing state, because a normal image should not become trusted only because its CRC is correct.
 
@@ -600,6 +654,8 @@ This phase is what makes the next reset meaningful. If a pending image never con
 
 For suspect images, the counter is incremented before launching the image. This allows Stage-0 to eventually stop retrying an image that repeatedly reports runtime failures.
 
+For `CONFIRMED` normal images, `boot_in_progress` is currently cleared before launch. Therefore unexpected resets of confirmed images are not automatically detected. A confirmed image becomes `SUSPECT` only if it explicitly calls `report_runtime_failure()`.
+
 ---
 
 ### 3.8 Payload loading and jump
@@ -610,22 +666,31 @@ Once the metadata has been persisted, Stage-0 performs the final boot transfer.
  %%{init: {"theme": "base", "themeVariables": {"background": "#0d1117", "mainBkg": "#161b22", "secondBkg": "#30363d", "tertiaryColor": "#30363d", "primaryColor": "#161b22", "primaryBorderColor": "#c9d1d9", "primaryTextColor": "#f0f6fc", "secondaryColor": "#30363d", "secondaryBorderColor": "#c9d1d9", "secondaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#c9d1d9", "tertiaryTextColor": "#f0f6fc", "lineColor": "#f0f6fc", "textColor": "#f0f6fc", "edgeLabelBackground": "#30363d", "fontFamily": "Arial"}} }%%
 
 
-
 flowchart TD
     A[Boot selected slot] --> B[Read image header from selected storage]
     B --> C{Read succeeded?}
-    C -- no --> H[Hang forever]
-    C -- yes --> D[Use header load address as destination]
-    D --> E[Read payload bytes from storage]
-    E --> F{Payload read succeeded?}
-    F -- no --> H
-    F -- yes --> G[Jump to image entry address]
-    G --> I{Image returns?}
-    I -- yes --> H
-    I -- no --> J[Application continues]
+    C -- no --> X[Return launch failure: storage I/O]
+    C -- yes --> D{Header fields still valid?}
+    D -- no --> Y[Return launch failure: bad header]
+    D -- yes --> E[Use header load address as destination]
+    E --> F[Read payload bytes from storage into RAM]
+    F --> G{Payload read succeeded?}
+    G -- no --> X
+    G -- yes --> H[Compute CRC over copied RAM payload]
+    H --> I{RAM CRC equals header CRC?}
+    I -- no --> Z[Return launch failure: bad CRC]
+    I -- yes --> J[Run cache-sync hook]
+    J --> K[Jump to image entry address]
+    K --> L{Image returns?}
+    L -- yes --> M[Hang forever]
+    L -- no --> N[Application continues]
 ```
 
-The image was already validated earlier, so this final step is not a second policy decision. It is the mechanical transfer from non-volatile storage into executable RAM followed by a function-style jump to the entry address.
+The image was already CRC-validated earlier. During the final boot transfer, Stage-0 re-reads and re-checks the header, copies the payload to executable RAM, recomputes CRC over the copied RAM payload, calls the cache-sync hook, and then jumps to the image entry address.
+
+Failures before the jump are recoverable at the Stage-0 policy level. `boot_image_from_slot()` returns failure and reports the failure reason. `stage0_main()` then removes that slot from the current candidate set and tries a valid golden fallback if one remains.
+
+After the jump succeeds, Stage-0 does not expect to regain control. If the image entry function ever returns, Stage-0 hangs.
 
 ---
 
@@ -647,20 +712,21 @@ flowchart TD
 
     PENDING -->|Boot failed,<br/>tries still available| PENDING
 
-    PENDING -->|No tries left<br/>or header/CRC validation fails| INVALID[INVALID<br/>Slot must not be selected]
+    PENDING -->|No tries left<br/>or structural header/CRC validation fails| INVALID[INVALID<br/>Slot must not be selected]
 
     CONFIRMED -->|Application reports<br/>runtime failure| SUSPECT[SUSPECT<br/>Previously confirmed image<br/>with runtime-failure history]
 
-    CONFIRMED -->|Stored image later fails<br/>header/CRC validation| INVALID
+    CONFIRMED -->|Stored image later has structural<br/>header/CRC validation failure| INVALID
 
     SUSPECT -->|Booted again below<br/>suspect retry limit| SUSPECT
 
-    SUSPECT -->|Suspect retry limit reached<br/>or header/CRC validation fails| INVALID
+    SUSPECT -->|Suspect retry limit reached<br/>or structural header/CRC validation fails| INVALID
 
     INVALID -->|External updater repairs/replaces<br/>image and metadata| PENDING
 ```
 
 Golden images are special: they do not require the same confirmation cycle. If a golden image is structurally valid, Stage-0 can use it as a fallback even when normal images are unavailable, invalid, or unsafe.
+A storage I/O failure is intentionally not shown as a permanent state transition to `INVALID`. It affects the current Stage-0 run by making the slot non-selectable for that boot attempt, but it does not prove that the image stored in the slot is corrupt.
 
 ---
 
@@ -744,6 +810,7 @@ sequenceDiagram
 ```
 
 Result: a runtime failure does not immediately erase a previously confirmed image, but repeated failures prevent permanent reboot loops.
+This flow covers cooperative runtime-failure reporting only. A confirmed image that resets or hangs without calling `report_runtime_failure()` will simply be selected again on the next boot, as long as its header and CRC remain valid.
 
 ---
 
@@ -773,7 +840,8 @@ Result: the golden image is the final recovery path. If no valid golden exists e
 - If both metadata copies are invalid, Stage-0 creates a default metadata structure.
 - Default metadata does not automatically trust normal images.
 - Every image slot must pass header and payload CRC validation before it can be selected.
-- Bad image validation overrides metadata trust and invalidates the slot.
+- Structural bad image validation, such as invalid header contents or payload CRC mismatch, overrides metadata trust and invalidates the slot.
+- Storage I/O failure is not treated as proof of image corruption; the affected slot is removed from the current boot candidate set but is not permanently invalidated only for that reason.
 - Only one normal slot may be pending at a time.
 - Normal pending images must confirm themselves.
 - Golden images do not need self-confirmation.
@@ -781,6 +849,17 @@ Result: the golden image is the final recovery path. If no valid golden exists e
 - Suspect images are retried only up to a fixed limit.
 - If no normal image is safe, Stage-0 falls back to a valid golden image.
 - If no valid image exists, Stage-0 hangs.
+
+
+- Stage-0 SPIMCTRL transfers use timeout-based polling and propagate transfer failure upward.
+- The test-image confirmation path should also use timeout-based FRAM access; failed metadata access prevents confirmation.
+- Final launch failures before the image jump return to `stage0_main()` instead of hanging immediately.
+- If final launch fails, Stage-0 tries a valid golden fallback if available.
+- If final launch failed because of storage I/O, Stage-0 rolls back semantic prelaunch bookkeeping while keeping metadata generation ordering safe.
+- The final handoff is the tested C-style function-pointer jump, not an assembly jump.
+- `boot_cache_sync_before_jump()` is called before handoff but is currently a placeholder.
+- Confirmed-image unexpected resets are not automatically detected unless the image reports a runtime failure.
+- If both normal slots are `CONFIRMED`, slot-index order decides; normal slot 2 is considered before normal slot 3.
 
 ---
 
@@ -800,7 +879,7 @@ flowchart LR
     D --> E[Candidate selection]
     E --> F[Pre-boot metadata update]
     F --> G[Payload copy]
-    G --> H[Jump]
+    G --> H[Cache-sync hook + function-pointer jump]
     H --> I[Image self-confirmation or runtime-failure report]
     I --> B
 ```

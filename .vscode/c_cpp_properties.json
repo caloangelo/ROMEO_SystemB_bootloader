@@ -3,7 +3,8 @@
         {
             "name": "Win32",
             "includePath": [
-                "${workspaceFolder}/**"
+                "${workspaceFolder}/inc",
+                "${workspaceFolder}/src"
             ],
             "defines": [
                 "_DEBUG",
@@ -16,6 +17,7 @@
             "cppStandard": "c++17",
             "intelliSenseMode": "windows-msvc-x64"
         }
+
     ],
     "version": 4
 }

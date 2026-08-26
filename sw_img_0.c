@@ -373,7 +373,8 @@ static int slot_metadata_fields_are_valid(const boot_slot_metadata_t *sm)
         (sm->last_fail_reason != FAIL_REASON_META_INVALID) &&
         (sm->last_fail_reason != FAIL_REASON_IMAGE_BAD_HEADER) &&
         (sm->last_fail_reason != FAIL_REASON_IMAGE_BAD_CRC) &&
-        (sm->last_fail_reason != FAIL_REASON_UNCONFIRMED_BOOT)) {
+        (sm->last_fail_reason != FAIL_REASON_UNCONFIRMED_BOOT) &&
+        (sm->last_fail_reason != FAIL_REASON_STORAGE_IO)) {
         return 0;
     }
 

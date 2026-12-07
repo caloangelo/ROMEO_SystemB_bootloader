@@ -1,0 +1,251 @@
+The tested software flow successfully wrote data to the selected
+FRAM and read it back through the same SPI/SPIMCTRL interface.
+The implementation tested successfully with the following debug values:
+
+    g_test_state      = 0xAAAAAAAA
+    g_compare_ok      = 0x00000001
+    g_first_read_word = 0x48656C6C
+
+Meaning:
+
+    0xAAAAAAAA  -> program reached the end of the test
+    0x00000001  -> readback buffer matched the written message
+    0x48656C6C  -> first readback bytes were ASCII "Hell"
+
+============================================================
+FRAM PROTOCOLS
+============================================================
+
+
+The FRAM part used in the test is:
+
+    Infineon CY15B108QN-40SXI
+
+It 20 address bits. The SPI protocol sends a three-byte address;
+the upper unused address bits are ignored by the device.
+
+
+The relevant opcodes used are:
+
+    WREN  = 0x06   Write Enable
+    WRDI  = 0x04   Write Disable
+    RDSR  = 0x05   Read Status Register
+    WRSR  = 0x01   Write Status Register
+    WRITE = 0x02   Memory Write
+    READ  = 0x03   Memory Read
+
+
+------------------------------------------------------------
+WRITE PROTOCOL
+------------------------------------------------------------
+
+The tested write sequence is:
+
+    1. Assert chip select low.
+    2. Send WREN opcode: 0x06.
+    3. Deassert chip select high.
+    4. Assert chip select low again.
+    5. Send WRITE opcode: 0x02.
+    6. Send 3-byte address, MSB first.
+    7. Send data bytes sequentially.
+    8. Deassert chip select high.
+
+OBS.
+    The FRAM powers up with writes disabled. Before a memory write command,
+    the Write Enable must be set by issuing WREN.
+
+OBS.
+    WREN is its own SPI command transaction. It is completed when chip select
+    is deasserted. The WRITE operation is then started as a separate SPI
+    transaction.
+
+
+------------------------------------------------------------
+READ PROTOCOL
+------------------------------------------------------------
+
+The tested read sequence is:
+
+    1. Assert chip select low.
+    2. Send READ opcode: 0x03.
+    3. Send 3-byte address, MSB first.
+    4. Continue generating clock cycles.
+    5. Receive one data byte per 8 clocks.
+    6. Deassert chip select high.
+
+
+SPI is a synchronous serial bus. The master controls the clock. The slave
+cannot output data unless the master keeps generating SCK clock edges.
+After receiving the address from the master, the FRAM is ready to output data.
+However, to shift data out of the FRAM on MISO, the master must still provide clock cycles.
+The simplest way to generate 8 clock cycles is to transmit a dummy byte.
+The byte returned from SPIM_REG_RX is the useful FRAM data.
+
+
+OBS.
+    The implementation uses normal READ = 0x03, not FAST_READ = 0x0B.
+
+
+============================================================
+ADDRESSES AND REGISTER MAP
+============================================================
+
+The following information is project-specific and was derived from:
+
+    - GRMON info reg spim0
+    - the project spimctrl.vhd / GRLIB VHDL 
+
+SPIMCTRL base address used in the test:
+
+    SPIMCTRL_BASE 	= 0xFFF01000u
+
+Register offsets used:
+
+    SPIM_REG_CONF_OFF   = 0x00
+    SPIM_REG_CTRL_OFF   = 0x04
+    SPIM_REG_STAT_OFF   = 0x08
+    SPIM_REG_RX_OFF     = 0x0C
+    SPIM_REG_TX_OFF     = 0x10
+    SPIM_REG_CTRL2_OFF  = 0x1C
+
+------------------------------------------------------------
+CTRL REGISTER BITS
+------------------------------------------------------------
+
+    USRC      = bit 0  -> user mode enable
+    IEN       = bit 1  -> interrupt enable
+    EAS       = bit 2  -> alternate scaler state
+    CSN       = bit 3  -> chip select high control
+    RST       = bit 4  -> reset
+    DS[1:0]   = bits 6:5 -> device/chip-select selection
+
+------------------------------------------------------------
+STAT REGISTER BITS
+------------------------------------------------------------
+
+    DONE = bit 0
+    BUSY = bit 1
+
+the fucntion uses a write-one-to-clear behavior. Writing 1 to the DONE bit clears the
+DONE flag in the hardware status register.
+
+------------------------------------------------------------
+CHIP SELECT MAPPING
+------------------------------------------------------------
+
+The chip-select mapping used in the test was taken from the project
+spimctrl.vhd chip-select logic:
+
+    00 -> csn   -> EEPROM
+    01 -> csn1  -> FRAM1
+    10 -> csn2  -> FRAM2
+    11 -> csn3  -> unused
+
+The tested target was:
+
+    #define SPIM_TARGET_DS     SPIM_DS_FRAM1
+
+
+============================================================
+TEST VERIFICATION METHOD
+============================================================
+
+The test writes the following string to FRAM:
+
+    "Hello FRAM from LEON3 bare-metal test. "
+    "This uses the real SPIMCTRL register map."
+
+The write address used was:
+
+    #define FRAM_TARGET_ADDR 0x00000100u
+
+Then the test reads the same address back into a RAM/SDRAM global buffer:
+
+    volatile uint8_t g_readback[128];
+
+The readback buffer is compared byte-by-byte against the original message.
+The result is exposed through debug globals:
+
+    g_test_state      -> execution progress marker
+    g_compare_ok      -> 1 if readback matches
+    g_first_read_word -> first 4 read bytes packed as a 32-bit word
+
+Observed result:
+
+    g_test_state      = 0xAAAAAAAA
+    g_compare_ok      = 0x00000001
+    g_first_read_word = 0x48656C6C
+
+Interpretation:
+
+    The test reached the final infinite loop.
+    The data read back from FRAM matched the data written.
+    The first read bytes correspond to ASCII "Hell".
+
+Therefore the implemented WREN/WRITE/READ sequences are functional for
+FRAM1 on the tested hardware.
+
+
+============================================================
+WHAT COMES FROM WHICH SOURCE
+============================================================
+
+FRAM datasheet:
+
+    - SPI command opcodes
+    - WREN requirement before write
+    - WRITE transaction format
+    - READ transaction format
+    - 3-byte address format
+
+GRLIB VHDL / GRMON:
+
+    - exact SPIMCTRL base address: 0xFFF01000
+    - register offsets
+    - CTRL and STAT bit meanings used in the local design
+    - chip-select mapping:
+        00 EEPROM
+        01 FRAM1
+        10 FRAM2
+        11 unused
+
+
+============================================================
+DESCRIPTION
+============================================================
+
+The FRAM access routines were implemented as explicit SPI command
+transactions using the LEON3 SPIMCTRL user-mode interface. The target memory
+is an Infineon CY15B108QN-40SXI, an 8-Mbit serial SPI F-RAM organized as
+1024K x 8. According to the device datasheet, memory writes require a WREN
+command followed by a WRITE command, a three-byte address, and the data
+bytes while chip select remains asserted. Memory reads require a READ command
+followed by a three-byte address; after this command phase, the FRAM drives
+data on MISO while the SPI master continues to generate clock cycles. In the
+software implementation, these clock cycles are generated by transmitting
+dummy bytes through SPIMCTRL, while the received bytes are collected from
+the RX register.
+
+The SPIMCTRL base address, register offsets, status/control bit meanings,
+and chip-select mapping were obtained from the project-specific GRLIB VHDL
+integration and confirmed using GRMON register information. Therefore, the
+FRAM protocol itself is justified by the Infineon datasheet, while the
+register-level access method is justified by the Gaisler SPIMCTRL
+documentation and the local VHDL/GRMON evidence.
+
+
+============================================================
+BIBLIOGRAPHY / SOURCES
+============================================================
+
+[1] https://www.infineon.com/dgdl/Infineon-CY15B108QN_CY15V108QN_8Mb_EXCELON_LP_Ferroelectric_RAM_F-RAM_Serial_SPI_1024K_8_40_MHz_industrial-DataSheet-v13_00-EN.pdf?fileId=8ac78c8c7d0d8da4017d0ee7134b6ff4
+
+[2] Project-specific source:
+    spimctrl.vhd / GRLIB VHDL integration used in the Impulse project.
+
+[3] Project-specific source:
+    GRMON command output, especially:
+        info reg spim0
+        spim status
+    Used to confirm SPIMCTRL base address, register offsets, and runtime
+    controller state.

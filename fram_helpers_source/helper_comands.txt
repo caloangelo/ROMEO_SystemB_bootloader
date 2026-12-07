@@ -1,0 +1,102 @@
+0 = EMPTY
+1 = PENDING
+2 = CONFIRMED
+3 = SUSPECT
+4 = INVALID
+
+0 = NONE
+1 = META_INVALID
+2 = IMAGE_BAD_HEADER
+3 = IMAGE_BAD_CRC
+4 = UNCONFIRMED_BOOT
+5 = STORAGE_IO
+
+
+spim flash set -new pagesize 512 adrbytes 3 wren 0x06 wrdi 0x04 rdsr 0x05 wrsr 0x01 read 0x03 fast_read 0x0b pp 0x0a se 0x20 be 0xc7 1 sectors {1024 4096} dummy true name "PAPERA EEPROM"
+
+METADATA INSPECTION TEST
+
+mem g_error_flags 4
+mem g_reader_state 4
+mem g_meta_a_valid 4
+mem g_meta_b_valid 4
+mem g_active_copy 4
+mem g_active_generation_counter 4
+mem g_active_last_booted_slot 4
+mem g_slot0_state 4
+mem g_slot1_state 4
+mem g_slot2_state 4
+mem g_slot3_state 4
+mem g_slot2_tries_remaining 4
+mem g_slot2_boot_in_progress 4
+mem g_slot2_last_fail_reason 4
+mem g_slot2_runtime_reset_count 4
+mem g_slot2_runtime_fail_reason 4
+mem g_slot3_tries_remaining 4
+mem g_slot3_boot_in_progress 4
+mem g_slot3_last_fail_reason 4
+mem g_slot3_runtime_reset_count 4
+mem g_slot3_runtime_fail_reason 4
+
+
+
+
+
+
+FRAM 1 ******SLOT 2 ********
+bload <IMAGE>.bin 0x40000000
+load fram_slot2_writer.elf
+run
+
+mem g_writer_state 4
+mem g_error_flags 4
+mem g_verify_ok 4
+mem g_bytes_written 4
+mem g_bytes_verified 4
+mem g_first_source_word 4
+mem g_first_read_word 4
+
+
+g_writer_state      = aaaaaaaa
+g_error_flags       = 00000000
+g_verify_ok          = 00000001
+g_first_source_word = 494d4731
+g_first_read_word   = 494d4731
+
+
+
+
+
+
+
+FRAM 2***** SLOT 3*****
+
+bload <IMAGE>.bin 0x40000000
+load fram_slot3_writer.elf
+run
+
+mem g_writer_state 4
+mem g_error_flags 4
+mem g_verify_ok 4
+mem g_bytes_written 4
+mem g_bytes_verified 4
+mem g_first_source_word 4
+mem g_first_read_word 4
+
+
+g_writer_state      = aaaaaaaa
+g_error_flags       = 00000000
+g_verify_ok          = 00000001
+g_first_source_word = 494d4731
+g_first_read_word   = 494d4731
+
+
+
+
+
+using grmon with execution in progress: ./grmon -uart /dev/ttyUSB0 -ni
+(non initialization)
+
+
+g_boot_slots = 0x41ff14f8
+slot2.storage = g_boot_slots + 0x28 = 0x41ff1520

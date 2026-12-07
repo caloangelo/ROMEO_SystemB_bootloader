@@ -1,0 +1,4 @@
+No input files specified!
+MKPROM v2.0.69 - boot image generator for LEON applications
+Copyright Cobham Gaisler AB 2004-2017, all rights reserved.
+

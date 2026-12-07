@@ -1,0 +1,44 @@
+
+/*
+ * FRAM slot writer.
+ *
+ * GRMON usage idea:
+ *
+ *   bload slot2.bin 0x40000000
+ *   load fram_slot_writer.elf
+ *   run
+ *
+ * Compile-time configuration examples:
+ *
+ *   -DFRAM_WRITER_TARGET_DS=1u
+ *   -DFRAM_WRITER_TARGET_ADDR=0x00000000u
+ *   -DFRAM_WRITER_SOURCE_ADDR=0x40000000u
+ *   -DFRAM_WRITER_LENGTH=<slot file size>u
+ *
+ * DS mapping:
+ *   1 = FRAM1
+ *   2 = FRAM2
+ */
+
+
+bload slot*.bin 0x40000000
+load fram_slot_writer.elf
+run
+
+then inspect:
+mem g_writer_state 4
+mem g_error_flags 4
+mem g_verify_ok 4
+mem g_bytes_written 4
+mem g_bytes_verified 4
+mem g_first_source_word 4
+mem g_first_read_word 4
+
+expected:
+g_writer_state      = 0xAAAAAAAA
+g_error_flags       = 0x00000000
+g_verify_ok         = 0x00000001
+g_bytes_written     = size of slot*.bin
+g_bytes_verified    = size of slot*.bin
+g_first_source_word = 0x494D4731
+g_first_read_word   = 0x494D4731

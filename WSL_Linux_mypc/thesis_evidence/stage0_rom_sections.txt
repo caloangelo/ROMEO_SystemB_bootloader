@@ -1,0 +1,25 @@
+
+stage_0_bootloader.rom:     file format elf32-sparc
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .text         00002db0  00000000  00000000  00000060  2**5
+                  CONTENTS, ALLOC, LOAD, CODE
+  1 .debug_line   00000eb7  00000000  00000000  00002e10  2**0
+                  CONTENTS, READONLY, DEBUGGING
+  2 .debug_info   00000be0  00000000  00000000  00003cc7  2**0
+                  CONTENTS, READONLY, DEBUGGING
+  3 .debug_abbrev 0000044f  00000000  00000000  000048a7  2**0
+                  CONTENTS, READONLY, DEBUGGING
+  4 .debug_aranges 00000108  00000000  00000000  00004cf8  2**3
+                  CONTENTS, READONLY, DEBUGGING
+  5 .debug_str    00000234  00000000  00000000  00004e00  2**0
+                  CONTENTS, READONLY, DEBUGGING
+  6 .debug_loc    00000bf9  00000000  00000000  00005034  2**0
+                  CONTENTS, READONLY, DEBUGGING
+  7 .debug_ranges 000001c0  00000000  00000000  00005c2d  2**0
+                  CONTENTS, READONLY, DEBUGGING
+  8 .comment      00000019  00000000  00000000  00005ded  2**0
+                  CONTENTS, READONLY
+  9 .debug_frame  000000c0  00000000  00000000  00005e08  2**2
+                  CONTENTS, READONLY, DEBUGGING

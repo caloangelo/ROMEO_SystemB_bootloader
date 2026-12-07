@@ -1,0 +1,238 @@
+Script started on Wed Aug 26 14:10:59 2026
+]0;ng-medium-dev@ngmedium:~/Documents/grmon-pro-4.1.2/linux/bin64[?1034h[ng-medium-dev@ngmedium bin64]$ exit./grmon -uart /dev/ttyUSB0 exit[K./grmon -uart /dev/ttyUSB0 
+
+  GRMON debug monitor v4.1.2 64-bit pro version
+  
+  Copyright (C) 2026 Frontgrade Gaisler - All rights reserved.
+  For latest updates, go to https://www.gaisler.com/
+  Comments or bug-reports to support@gaisler.com
+
+  using port /dev/ttyUSB0 @ 115200 baud
+  GRLIB build version: 4295
+  Detected frequency:  25.0 MHz
+
+  Component                            Vendor
+  LEON3 SPARC V8 Processor             Frontgrade Gaisler
+  AHB Debug UART                       Frontgrade Gaisler
+  AHB/APB Bridge                       Frontgrade Gaisler
+  LEON3 Debug Support Unit             Frontgrade Gaisler
+  LEON2 Memory Controller              European Space Agency
+  SPI Memory Controller                Frontgrade Gaisler
+  Generic UART                         Frontgrade Gaisler
+  Modular Timer Unit                   Frontgrade Gaisler
+  Multi-processor Interrupt Ctrl.      Frontgrade Gaisler
+  General Purpose I/O port             Frontgrade Gaisler
+
+  Use command 'info sys' to print a detailed report of attached cores
+
+grmon4> bload slot2.bin 0x40000000
+          40000000 Binary data          0B              [>               ]   0%          40000000 Binary data        2.5kB /   2.5kB   [===============>] 100%
+  Total size: 2.53kB (20.70Mbit/s)
+  Entry point 0x40000000
+  Image /home/ng-medium-dev/Documents/grmon-pro-4.1.2/linux/bin64/slot2.bin loaded
+
+grmon4> lao[K[Koad fram_slot2_writer.elf 
+          41000000 .text                0B              [>               ]   0%          41000000 .text              1.5kB /   1.5kB   [===============>] 100%
+  Total size: 1.52kB (12.42Mbit/s)
+  Entry point 0x41000000
+  Image /home/ng-medium-dev/Documents/grmon-pro-4.1.2/linux/bin64/fram_slot2_writer.elf loaded
+
+grmon4> run
+^C
+  Interrupted!
+  0x4100060c: 30800000  ba,a  0x4100060c  <main+1048>
+
+grmon4> mem g_writer_state 4
+  0x41000734  aaaaaaaa                                  ....
+
+grmon4> mem g_error_flags 4
+  0x41000718  00000000                                  ....
+
+grmon4> mem g_verify_ok 4
+  0x41000714  00000001                                  ....
+
+grmon4> mem g_bytes_written 4
+4
+mem g_first_read_word 4
+  0x4100072c  00000a1c                                  ....
+
+grmon4> mem g_bytes_verified 4
+  0x41000738  00000a1c                                  ....
+
+grmon4> mem g_first_source_word 4
+  0x41000740  494d4731                                  IMG1
+
+grmon4> mem g_first_read_word 4
+  0x4100073c  494d4731                                  IMG1
+
+grmon4> load fram_metadata_pending_slot2.elf
+          41000000 .text                0B              [>               ]   0%          41000000 .text              2.4kB /   2.4kB   [===============>] 100%
+  Total size: 2.43kB (0.00bit/s)
+  Entry point 0x41000000
+  Image /home/ng-medium-dev/Documents/grmon-pro-4.1.2/linux/bin64/fram_metadata_pending_slot2.elf loaded
+
+grmon4> un[K[Krun
+^C
+  Interrupted!
+  0x41000918: 30800000  ba,a  0x41000918  <main+872>
+
+grmon4> load fram_metadata_reader.elf 
+          41000000 .text                0B              [>               ]   0%          41000000 .text              4.5kB /   4.5kB   [===============>] 100%
+  Total size: 4.48kB (3.33Mbit/s)
+  Entry point 0x41000000
+  Image /home/ng-medium-dev/Documents/grmon-pro-4.1.2/linux/bin64/fram_metadata_reader.elf loaded
+
+grmon4> run
+^C
+  Interrupted!
+  0x41000fbc: 30800000  ba,a  0x41000fbc  <main+2792>
+
+grmon4> mem g_error_flags 4
+  0x41001da0  00000000                                  ....
+
+grmon4> mem g_reader_state 4
+  0x41001da8  aaaaaaaa                                  ....
+
+grmon4> mem g_meta_a_valid 4
+  0x41001e0c  00000001                                  ....
+
+grmon4> mem g_meta_b_valid 4
+  0x41001dec  00000001                                  ....
+
+grmon4> mem g_active_copy 4
+  0x41001df0  00000001                                  ....
+
+grmon4> mem g_active_generation_counter 4
+  0x41001dd0  00000001                                  ....
+
+grmon4> mem g_active_last_booted_slot 4
+  0x41001da4  ffffffff                                  ....
+
+grmon4> mem g_slot0_state 4
+  0x41001db4  00000002                                  ....
+
+grmon4> mem g_slot1_state 4
+  0x41001e14  00000002                                  ....
+
+grmon4> mem g_slot2_state 4
+  0x41001e24  00000001                                  ....
+
+grmon4> mem g_slot3_state 4
+  0x41001e20  00000004                                  ....
+
+grmon4> mem g_slot2_tries_remaining 4
+  0x41001df4  00000002                                  ....
+
+grmon4> mem g_slot2_boot_in_progress 4
+  0x41001e10  00000000                                  ....
+
+grmon4> mem g_slot2_last_fail_reason 4
+  0x41001dbc  00000000                                  ....
+
+grmon4> mem g_slot2_runtime_reset_count 4
+  0x41001df8  00000000                                  ....
+
+grmon4> mem g_slot2_runtime_fail_reason 4
+  0x41001de8  00000000                                  ....
+
+grmon4> mem g_slot3_tries_remaining 4
+  0x41001dfc  00000000                                  ....
+
+grmon4> mem g_slot3_boot_in_progress 4
+  0x41001dd4  00000000                                  ....
+
+grmon4> mem g_slot3_last_fail_reason 4
+  0x41001de0  00000001                                  ....
+
+grmon4> mem g_slot3_runtime_reset_count 4
+  0x41001e00  00000000                                  ....
+
+grmon4> mem g_slot3_runtime_fail_reason 4
+  0x41001db0  00000000                                  ....
+
+grmon4> run 0
+^C
+  Interrupted!
+  0x400009b8: 9a906000  orcc  %g1, 0, %o5
+
+grmon4> load fram_metadata_reader.elf 
+          41000000 .text                0B              [>               ]   0%          41000000 .text              4.5kB /   4.5kB   [===============>] 100%
+  Total size: 4.48kB (3.06Mbit/s)
+  Entry point 0x41000000
+  Image /home/ng-medium-dev/Documents/grmon-pro-4.1.2/linux/bin64/fram_metadata_reader.elf loaded
+
+grmon4> run
+^C
+  Interrupted!
+  0x41000fbc: 30800000  ba,a  0x41000fbc  <main+2792>
+
+grmon4> mem g_error_flags 4
+  0x41001da0  00000000                                  ....
+
+grmon4> mem g_reader_state 4
+  0x41001da8  aaaaaaaa                                  ....
+
+grmon4> mem g_meta_a_valid 4
+  0x41001e0c  00000001                                  ....
+
+grmon4> mem g_meta_b_valid 4
+  0x41001dec  00000001                                  ....
+
+grmon4> mem g_active_copy 4
+  0x41001df0  00000001                                  ....
+
+grmon4> mem g_active_generation_counter 4
+  0x41001dd0  00000003                                  ....
+
+grmon4> mem g_active_last_booted_slot 4
+  0x41001da4  00000002                                  ....
+
+grmon4> mem g_slot0_state 4
+  0x41001db4  00000002                                  ....
+
+grmon4> mem g_slot1_state 4
+  0x41001e14  00000002                                  ....
+
+grmon4> mem g_slot2_state 4
+  0x41001e24  00000002                                  ....
+
+grmon4> mem g_slot3_state 4
+  0x41001e20  00000004                                  ....
+
+grmon4> mem g_slot2_tries_remaining 4
+  0x41001df4  00000000                                  ....
+
+grmon4> mem g_slot2_boot_in_progress 4
+  0x41001e10  00000000                                  ....
+
+grmon4> mem g_slot2_last_fail_reason 4
+  0x41001dbc  00000000                                  ....
+
+grmon4> mem g_slot2_runtime_reset_count 4
+  0x41001df8  00000000                                  ....
+
+grmon4> mem g_slot2_runtime_fail_reason 4
+  0x41001de8  00000000                                  ....
+
+grmon4> mem g_slot3_tries_remaining 4
+  0x41001dfc  00000000                                  ....
+
+grmon4> mem g_slot3_boot_in_progress 4
+  0x41001dd4  00000000                                  ....
+
+grmon4> mem g_slot3_last_fail_reason 4
+  0x41001de0  00000001                                  ....
+
+grmon4> mem g_slot3_runtime_reset_count 4
+  0x41001e00  00000000                                  ....
+
+grmon4> mem g_slot3_runtime_fail_reason 4
+  0x41001db0  00000000                                  ....
+
+grmon4> exit
+
+Exiting GRMON
+]0;ng-medium-dev@ngmedium:~/Documents/grmon-pro-4.1.2/linux/bin64[ng-medium-dev@ngmedium bin64]$ exit
+exit
+
+Script done on Wed Aug 26 14:14:20 2026

@@ -1,0 +1,326 @@
+The tested software flow successfully wrote data to both selected
+FRAM devices and read it back through the same SPI/SPIMCTRL interface.
+The implementation tested successfully with dynamic device select using
+FRAM1 and FRAM2.
+
+The implementation tested successfully with the following debug values:
+
+    g_test_state             = 0xAAAAAAAA
+    g_compare_ok_fram1       = 0x00000001
+    g_compare_ok_fram2       = 0x00000001
+    g_error_flags            = 0x00000000
+    g_first_read_word_fram1  = 0x48656C6C
+    g_first_read_word_fram2  = 0x48656C6C
+
+Meaning:
+
+    0xAAAAAAAA  -> program reached the successful end of the test
+    0x00000001  -> readback buffer matched the written message
+    0x00000000  -> no error flags were raised
+    0x48656C6C  -> first readback bytes were ASCII "Hell"
+
+============================================================
+FRAM PROTOCOLS
+============================================================
+
+
+The FRAM part used in the test is:
+
+    Infineon CY15B108QN-40SXI
+
+It has 20 address bits. The SPI protocol sends a three-byte address;
+the upper unused address bits are ignored by the device.
+
+
+The relevant opcodes used are:
+
+    WREN  = 0x06   Write Enable
+    WRDI  = 0x04   Write Disable
+    RDSR  = 0x05   Read Status Register
+    WRSR  = 0x01   Write Status Register
+    WRITE = 0x02   Memory Write
+    READ  = 0x03   Memory Read
+
+
+------------------------------------------------------------
+WRITE PROTOCOL
+------------------------------------------------------------
+
+The tested write sequence is:
+
+    1. Select the target device through SPIMCTRL DS[1:0].
+    2. Assert chip select low.
+    3. Send WREN opcode: 0x06.
+    4. Deassert chip select high.
+    5. Assert chip select low again.
+    6. Send WRITE opcode: 0x02.
+    7. Send 3-byte address, MSB first.
+    8. Send data bytes sequentially.
+    9. Deassert chip select high.
+
+OBS.
+    The FRAM powers up with writes disabled. Before a memory write command,
+    the Write Enable must be set by issuing WREN.
+
+OBS.
+    WREN is its own SPI command transaction. It is completed when chip select
+    is deasserted. The WRITE operation is then started as a separate SPI
+    transaction.
+
+OBS.
+    In this updated test, the target FRAM is not fixed at compile time by a
+    single SPIM_TARGET_DS macro. Instead, the device select value is passed
+    dynamically to the FRAM access functions.
+
+
+------------------------------------------------------------
+READ PROTOCOL
+------------------------------------------------------------
+
+The tested read sequence is:
+
+    1. Select the target device through SPIMCTRL DS[1:0].
+    2. Assert chip select low.
+    3. Send READ opcode: 0x03.
+    4. Send 3-byte address, MSB first.
+    5. Continue generating clock cycles.
+    6. Receive one data byte per 8 clocks.
+    7. Deassert chip select high.
+
+
+SPI is a synchronous serial bus. The master controls the clock. The slave
+cannot output data unless the master keeps generating SCK clock edges.
+After receiving the address from the master, the FRAM is ready to output data.
+However, to shift data out of the FRAM on MISO, the master must still provide clock cycles.
+The simplest way to generate 8 clock cycles is to transmit a dummy byte.
+The byte returned from SPIM_REG_RX is the useful FRAM data.
+
+
+OBS.
+    The implementation uses normal READ = 0x03, not FAST_READ = 0x0B.
+
+
+============================================================
+DYNAMIC DEVICE SELECT
+============================================================
+
+
+The previous single-FRAM test used a fixed compile-time target:
+
+    #define SPIM_TARGET_DS     SPIM_DS_FRAM1
+
+In this updated test, the fixed target was removed. The FRAM routines now
+receive the target device select as a function argument.
+
+The tested access pattern is:
+
+    fram_write_bytes(SPIM_DS_FRAM1, address, data, length);
+    fram_read_bytes (SPIM_DS_FRAM1, address, buffer, length);
+
+    fram_write_bytes(SPIM_DS_FRAM2, address, data, length);
+    fram_read_bytes (SPIM_DS_FRAM2, address, buffer, length);
+
+The relevant dynamic function interfaces are:
+
+    fram_begin(uint32_t ds);
+    fram_end(uint32_t ds);
+    fram_write_enable(uint32_t ds);
+
+    fram_write_bytes(uint32_t ds,
+                     uint32_t addr,
+                     const uint8_t *data,
+                     uint32_t len);
+
+    fram_read_bytes(uint32_t ds,
+                    uint32_t addr,
+                    volatile uint8_t *data,
+                    uint32_t len);
+
+The lower-level SPIMCTRL function was already dynamic:
+
+    spim_user_select_cs(uint32_t ds, int cs_high);
+
+This function writes the DS[1:0] field in the SPIMCTRL control register and
+controls the chip-select level.
+
+
+============================================================
+ADDRESSES AND REGISTER MAP
+============================================================
+
+The following information is project-specific and was derived from:
+
+    - GRMON info reg spim0
+    - the project spimctrl.vhd / GRLIB VHDL 
+
+SPIMCTRL base address used in the test:
+
+    SPIMCTRL_BASE 	= 0xFFF01000u
+
+Register offsets used:
+
+    SPIM_REG_CONF_OFF   = 0x00
+    SPIM_REG_CTRL_OFF   = 0x04
+    SPIM_REG_STAT_OFF   = 0x08
+    SPIM_REG_RX_OFF     = 0x0C
+    SPIM_REG_TX_OFF     = 0x10
+    SPIM_REG_CTRL2_OFF  = 0x1C
+
+------------------------------------------------------------
+CTRL REGISTER BITS
+------------------------------------------------------------
+
+    USRC      = bit 0  -> user mode enable
+    IEN       = bit 1  -> interrupt enable
+    EAS       = bit 2  -> alternate scaler state
+    CSN       = bit 3  -> chip select high control
+    RST       = bit 4  -> reset
+    DS[1:0]   = bits 6:5 -> device/chip-select selection
+
+------------------------------------------------------------
+STAT REGISTER BITS
+------------------------------------------------------------
+
+    DONE = bit 0
+    BUSY = bit 1
+
+The function uses a write-one-to-clear behavior. Writing 1 to the DONE bit clears the
+DONE flag in the hardware status register.
+
+------------------------------------------------------------
+CHIP SELECT MAPPING
+------------------------------------------------------------
+
+The chip-select mapping used in the test was taken from the project
+spimctrl.vhd chip-select logic:
+
+    00 -> csn   -> EEPROM
+    01 -> csn1  -> FRAM1
+    10 -> csn2  -> FRAM2
+    11 -> csn3  -> unused
+
+The tested targets were:
+
+    #define SPIM_DS_FRAM1      1u
+    #define SPIM_DS_FRAM2      2u
+
+
+============================================================
+TEST VERIFICATION METHOD
+============================================================
+
+The test writes one string to FRAM1 and one different string to FRAM2.
+
+The FRAM1 test message is:
+
+    "Hello from FRAM1. Dynamic DS test."
+
+The FRAM2 test message is:
+
+    "Hello from FRAM2. Dynamic DS test."
+
+The write address used for both devices was:
+
+    #define FRAM_TARGET_ADDR 0x00000100u
+
+This is valid because FRAM1 and FRAM2 are different physical devices selected
+through different chip selects. Therefore, the same internal address can be used
+independently on both devices.
+
+The test reads the FRAM1 data back into:
+
+    volatile uint8_t g_readback_fram1[128];
+
+The test reads the FRAM2 data back into:
+
+    volatile uint8_t g_readback_fram2[128];
+
+Each readback buffer is compared byte-by-byte against the corresponding
+message. The result is exposed through debug globals:
+
+    g_test_state             -> execution progress marker
+    g_compare_ok_fram1       -> 1 if FRAM1 readback matches
+    g_compare_ok_fram2       -> 1 if FRAM2 readback matches
+    g_error_flags            -> error flags raised by the test
+    g_first_read_word_fram1  -> first 4 FRAM1 read bytes packed as a 32-bit word
+    g_first_read_word_fram2  -> first 4 FRAM2 read bytes packed as a 32-bit word
+
+Observed result:
+
+    g_test_state             = 0xAAAAAAAA
+    g_compare_ok_fram1       = 0x00000001
+    g_compare_ok_fram2       = 0x00000001
+    g_error_flags            = 0x00000000
+    g_first_read_word_fram1  = 0x48656C6C
+    g_first_read_word_fram2  = 0x48656C6C
+
+Interpretation:
+
+    The test reached the final infinite loop through the success path.
+    The data read back from FRAM1 matched the data written to FRAM1.
+    The data read back from FRAM2 matched the data written to FRAM2.
+    No invalid device-select or message-length error occurred.
+    The first read bytes from both devices correspond to ASCII "Hell".
+
+Therefore the implemented WREN/WRITE/READ sequences are functional for
+FRAM1 and FRAM2 on the tested hardware, and dynamic device select through
+SPIMCTRL DS[1:0] is working.
+
+
+============================================================
+WHAT COMES FROM WHICH SOURCE
+============================================================
+
+FRAM datasheet:
+
+    - SPI command opcodes
+    - WREN requirement before write
+    - WRITE transaction format
+    - READ transaction format
+    - 3-byte address format
+
+GRLIB VHDL / GRMON:
+
+    - exact SPIMCTRL base address: 0xFFF01000
+    - register offsets
+    - CTRL and STAT bit meanings used in the local design
+    - chip-select mapping:
+        00 EEPROM
+        01 FRAM1
+        10 FRAM2
+        11 unused
+
+Bare-metal dynamic-DS test:
+
+    - verified FRAM1 write/read using SPIM_DS_FRAM1
+    - verified FRAM2 write/read using SPIM_DS_FRAM2
+    - verified both readback comparisons passed
+    - verified no error flags were raised
+
+
+
+============================================================
+BIBLIOGRAPHY / SOURCES
+============================================================
+
+[1] https://www.infineon.com/dgdl/Infineon-CY15B108QN_CY15V108QN_8Mb_EXCELON_LP_Ferroelectric_RAM_F-RAM_Serial_SPI_1024K_8_40_MHz_industrial-DataSheet-v13_00-EN.pdf?fileId=8ac78c8c7d0d8da4017d0ee7134b6ff4
+
+[2] Project-specific source:
+    spimctrl.vhd / GRLIB VHDL integration used in the Impulse project.
+
+[3] Project-specific source:
+    GRMON command output, especially:
+        info reg spim0
+        spim status
+    Used to confirm SPIMCTRL base address, register offsets, and runtime
+    controller state.
+
+[4] Project-specific test output:
+        g_test_state             = 0xAAAAAAAA
+        g_compare_ok_fram1       = 0x00000001
+        g_compare_ok_fram2       = 0x00000001
+        g_error_flags            = 0x00000000
+        g_first_read_word_fram1  = 0x48656C6C
+        g_first_read_word_fram2  = 0x48656C6C
+    Used to confirm that dynamic device select worked correctly for FRAM1
+    and FRAM2.

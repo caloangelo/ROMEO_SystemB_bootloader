@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you reference this software in academic or technical work, please cite it as below."
+
+title: "ROMEO Langmuir Probe Instrument - Stage-0 Bootloader"
+
+authors:
+  - family-names: "Calò"
+    given-names: "Angelo"
+    affiliation: "KTH Royal Institute of Technology"
+
+type: software
+
+repository-code: "https://github.com/caloangelo/ROMEO_SystemB_bootloader"
+
+abstract: >
+  Standalone fault-tolerant Stage-0 bootloader developed
+  for the LEON3/SPARC V8 processor on the NanoXplore
+  NG-Medium FPGA, as part of a Master's thesis in
+  Space Engineering at KTH Royal Institute of Technology.
+  The software implements autonomous startup, image
+  integrity verification, persistent boot-state management
+  and deterministic fallback and recovery mechanisms.
+
+keywords:
+  - Embedded Systems
+  - Bootloader
+  - Fault Tolerance
+  - LEON3
+  - SPARC V8
+  - FPGA
+  - Space Engineering
+  - ROMEO
+  - NanoXplore
+  - Bare-metal C
+
+license-url: "https://github.com/caloangelo/ROMEO_SystemB_bootloader/blob/main/LICENSE"

@@ -1,0 +1,9 @@
+
+stage_0_bootloader.elf:     file format elf32-sparc
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .text         00001548  41ff0000  41ff0000  00000058  2**2
+                  CONTENTS, ALLOC, LOAD, CODE
+  1 .bss          00000100  41ff1548  41ff1548  000015a0  2**3
+                  ALLOC

@@ -1,0 +1,99 @@
+Script started on Fri Aug 21 15:04:32 2026
+]0;ng-medium-dev@ngmedium:~/Documents/grmon-pro-4.1.2/linux/bin64[?1034h[ng-medium-dev@ngmedium bin64]$ ./grmon -uart /dev/ttyUSB0 
+
+  GRMON debug monitor v4.1.2 64-bit pro version
+  
+  Copyright (C) 2026 Frontgrade Gaisler - All rights reserved.
+  For latest updates, go to https://www.gaisler.com/
+  Comments or bug-reports to support@gaisler.com
+
+  using port /dev/ttyUSB0 @ 115200 baud
+  GRLIB build version: 4295
+  Detected frequency:  25.0 MHz
+
+  Component                            Vendor
+  LEON3 SPARC V8 Processor             Frontgrade Gaisler
+  AHB Debug UART                       Frontgrade Gaisler
+  AHB/APB Bridge                       Frontgrade Gaisler
+  LEON3 Debug Support Unit             Frontgrade Gaisler
+  LEON2 Memory Controller              European Space Agency
+  SPI Memory Controller                Frontgrade Gaisler
+  Generic UART                         Frontgrade Gaisler
+  Modular Timer Unit                   Frontgrade Gaisler
+  Multi-processor Interrupt Ctrl.      Frontgrade Gaisler
+  General Purpose I/O port             Frontgrade Gaisler
+
+  Use command 'info sys' to print a detailed report of attached cores
+
+grmon4> info sys
+  cpu0       Frontgrade Gaisler  LEON3 SPARC V8 Processor    
+             AHB Master 0
+  ahbuart0   Frontgrade Gaisler  AHB Debug UART    
+             AHB Master 1
+             APB: 80000600 - 80000700
+             Baudrate 115200, AHB frequency 25.00 MHz
+  apbmst0    Frontgrade Gaisler  AHB/APB Bridge    
+             AHB: 80000000 - 80100000
+  dsu0       Frontgrade Gaisler  LEON3 Debug Support Unit    
+             AHB: 90000000 - a0000000
+             CPU0:  win 8, nwp 4, itrace 64, V8 mul/div, lddel 1
+                    stack pointer 0x41fffff0
+                    icache 1 * 4 kB, 16 B/line, dir
+                    dcache 1 * 4 kB, 16 B/line, dir
+  mctrl0     European Space Agency  LEON2 Memory Controller    
+             AHB: 20000000 - 40000000
+             AHB: 20000000 - 40000000
+             AHB: 40000000 - 80000000
+             APB: 80000900 - 80000a00
+             8-bit prom @ 0x20000000
+             32-bit sdram: 1 * 32 Mbyte @ 0x40000000
+             col 9, cas 2, ref 7.8 us
+  spim0      Frontgrade Gaisler  SPI Memory Controller    
+             AHB: fff01000 - fff01100
+             AHB: 00000000 - 00100000
+             IRQ: 7
+             SPI memory device read command: 0x03
+  uart0      Frontgrade Gaisler  Generic UART    
+             APB: 80000100 - 80000200
+             IRQ: 2
+             Baudrate 38580
+             FIFO debug mode available
+  gptimer0   Frontgrade Gaisler  Modular Timer Unit    
+             APB: 80000300 - 80000400
+             IRQ: 8
+             8-bit scaler, 3 * 32-bit timers, divisor 25
+  irqmp0     Frontgrade Gaisler  Multi-processor Interrupt Ctrl.    
+             APB: 80000200 - 80000300
+  gpio0      Frontgrade Gaisler  General Purpose I/O port    
+             APB: 80000700 - 80000800
+
+grmon4> info sys[9Gexit[Kytspim flash erase all[20Gset -new pagesize 512 adrbytes 3 wren 0x06 wr di 0x04 rdsr 0x05 wrsr 0x01 read 0x03 fast_read 0x0b pp 0x0a se  0x20 be 0xc7 1 sectors {1024 4096} dummy true name "PAPERA EEPRO M"
+  Current Flash/EEPROM device config:
+    Name                              PAPERA EEPROM
+    Page size                         512 bytes
+    Number of bytes in address        3
+    Allow erase command               Yes
+    Can use FAST READ command         Yes
+    FAST READ requires dummy byte     Yes
+    Area 0 sector count               1024
+    Area 0 bytes per sector           4096
+
+  Command set:
+    Write Enable                      0x06
+    Write Disable                     0x04
+    Read status register              0x05
+    Write status register             0x01
+    Read data bytes                   0x03
+    Read data bytes at higher speed   0x0b
+    Page program                      0x0a
+    Sector erase                      0x20
+    Bulk/die erase                    0xc7
+    Bulk/die erase command bytes      0x01
+
+grmon4> exit
+
+Exiting GRMON
+]0;ng-medium-dev@ngmedium:~/Documents/grmon-pro-4.1.2/linux/bin64[ng-medium-dev@ngmedium bin64]$ exit
+exit
+
+Script done on Fri Aug 21 15:04:51 2026

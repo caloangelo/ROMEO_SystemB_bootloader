@@ -1,0 +1,4 @@
+>>eeprom
+spim flash set -new pagesize 512 adrbytes 3 wren 0x06 wrdi 0x04 rdsr 0x05 wrsr 0x01 read 0x03 fast_read 0x0b pp 0x0a se 0x20 be 0xc7 1 sectors {1024 4096} dummy true name "PAPERA EEPROM"
+>>fram
+spim flash set -new pagesize 512 adrbytes 3 wren 0x06 wrdi 0x04 rdsr 0x05 wrsr 0x01 read 0x03 fast_read 0x0b pp 0x02 sectors {1 1048576} dummy false name "SQUACQUERONE FRAM"

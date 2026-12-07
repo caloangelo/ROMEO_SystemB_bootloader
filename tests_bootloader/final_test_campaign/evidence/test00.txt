@@ -1,0 +1,60 @@
+Script started on Fri Aug 21 16:21:39 2026
+]0;ng-medium-dev@ngmedium:~/Documents/grmon-pro-4.1.2/linux/bin64[?1034h[ng-medium-dev@ngmedium bin64]$ exit./grmon -uart /dev/ttyUSB0 
+
+  GRMON debug monitor v4.1.2 64-bit pro version
+  
+  Copyright (C) 2026 Frontgrade Gaisler - All rights reserved.
+  For latest updates, go to https://www.gaisler.com/
+  Comments or bug-reports to support@gaisler.com
+
+  using port /dev/ttyUSB0 @ 115200 baud
+  GRLIB build version: 4295
+  Detected frequency:  25.0 MHz
+
+  Component                            Vendor
+  LEON3 SPARC V8 Processor             Frontgrade Gaisler
+  AHB Debug UART                       Frontgrade Gaisler
+  AHB/APB Bridge                       Frontgrade Gaisler
+  LEON3 Debug Support Unit             Frontgrade Gaisler
+  LEON2 Memory Controller              European Space Agency
+  SPI Memory Controller                Frontgrade Gaisler
+  Generic UART                         Frontgrade Gaisler
+  Modular Timer Unit                   Frontgrade Gaisler
+  Multi-processor Interrupt Ctrl.      Frontgrade Gaisler
+  General Purpose I/O port             Frontgrade Gaisler
+
+  Use command 'info sys' to print a detailed report of attached cores
+
+grmon4> load fram_clear_all.elf
+          41000000 .text                0B              [>               ]   0%          41000000 .text              1.8kB /   1.8kB   [===============>] 100%
+  Total size: 1.81kB (0.00bit/s)
+  Entry point 0x41000000
+  Image /home/ng-medium-dev/Documents/grmon-pro-4.1.2/linux/bin64/fram_clear_all.elf loaded
+
+grmon4> load fram_clear_all.elf[9Gexit[Kload fram_clear_all.elf[9G[Krun
+^C
+  Interrupted!
+  0x41000044: 30800000  ba,a  0x41000044  <clear_done_loop+0>
+
+grmon4> mem g_clear_state 4
+  0x41000958  aaaaaaaa                                  ....
+
+grmon4> mem g_errr[Kor_flags 4
+  0x41000944  00000000                                  ....
+
+grmon4> mem total_bytes_written 4
+  Expected integer or symbol but got "total_bytes_written"
+
+grmon4> mem g_total_bytes_written 4
+  0x41000950  00200000                                  . ..
+
+grmon4> mem g_total_bytes_written 4 4[K 4[K 4[K 4[K 4[K 4[K 4[Kv 4e 4r 4i 4f 4i 4e 4d 4
+  0x41000964  00200000                                  . ..
+
+grmon4> exit
+
+Exiting GRMON
+]0;ng-medium-dev@ngmedium:~/Documents/grmon-pro-4.1.2/linux/bin64[ng-medium-dev@ngmedium bin64]$ exit
+exit
+
+Script done on Fri Aug 21 16:23:47 2026

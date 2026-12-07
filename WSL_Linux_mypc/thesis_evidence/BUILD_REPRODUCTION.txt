@@ -1,0 +1,156 @@
+SYSTEM B STAGE-0 FINAL VERIFICATION
+BUILD AND ARTIFACT REPRODUCTION RECORD
+Date: 2026-08-26
+
+
+1. TOOLCHAIN
+
+SPARC compiler:
+sparc-rtems-gcc
+
+Compiler version:
+See sparc_rtems_gcc_version.txt
+
+MKPROM2 version:
+See mkprom2_version.txt
+
+
+2. DEFAULT SOFTWARE SLOT IMAGES
+
+The standard slot images were generated using the final
+make_ALL_slots.sh build flow.
+
+Command:
+
+make_ALL_slots
+
+Generated packaged images:
+
+slot0.bin
+slot1.bin
+slot2.bin
+slot3.bin
+
+Additional test variants preserved for the campaign:
+
+slot2_no_confirm.bin
+slot2_bad_header.bin
+slot2_bad_crc.bin
+
+
+3. STAGE-0 BOOTLOADER
+
+Stage-0 was generated using the final make_stage0.sh build flow.
+
+Command:
+
+make_stage0
+
+Final artifacts:
+
+stage_0_bootloader.elf
+stage_0_bootloader.rom
+
+The final MKPROM2 configuration included:
+
+-leon3
+-freq 25
+-memc 0x80000900
+-nosram
+-sdram 32
+-trp 0
+-baud 38580
+-stack 0x41fffff0
+-msoft-float
+-spimeas
+-nofix-sdram
+
+The ELF and ROM section information and symbol map are preserved as:
+
+stage0_elf_sections.txt
+stage0_rom_sections.txt
+stage0_nm.txt
+
+
+4. FINAL TEST-10 RUNTIME-FAILURE IMAGE
+
+The original runtime-failure test image generated a SPARC
+register-window overflow (tt = 0x05) before the runtime-failure
+metadata update could complete.
+
+The dedicated runtime-failure test source was therefore corrected.
+
+
+Changes specific to this test variant:
+
+- fram_send_24bit_addr() was forced inline.
+- read_metadata_copy() was forced inline.
+
+The two functions were declared using:
+
+static inline __attribute__((always_inline))
+
+This reduced the function-call/register-window depth of the dedicated
+bare-metal runtime-failure path.
+
+The final corrected source was compiled with:
+
+sparc-rtems-gcc -c -msoft-float -Os -ffreestanding -fno-builtin \
+  -nostdlib -nostartfiles \
+  -I sync -I sync/inc \
+  -DTHIS_IMAGE_SLOT=2u \
+  sync/test_variants/sw_img_2_runtime_fail.c \
+  -o out_dump/sw_img_2_runtime_fail.o
+
+It was linked with:
+
+sparc-rtems-gcc -msoft-float -nostdlib -nostartfiles \
+  -Wl,-e,_start \
+  -T sync/sw_img_links.ld \
+  out_dump/sw_img_start.o \
+  out_dump/sw_img_2_runtime_fail.o \
+  -o out_dump/sw_img_2_runtime_fail.elf
+
+The raw payload was generated with:
+
+sparc-rtems-objcopy -O binary \
+  out_dump/sw_img_2_runtime_fail.elf \
+  out_dump/sw_img_2_runtime_fail.bin
+
+Final raw runtime-failure payload size:
+
+2360 bytes
+
+The raw payload was then packaged using the same Stage-0 software-image
+format used by make_ALL_slots.sh:
+
+- 32-byte big-endian IMG1 header
+- load address: 0x40000000
+- entry address: 0x40000000
+- CRC-32/IEEE calculated over payload bytes only
+- payload appended immediately after the header
+
+Final packaged artifact:
+
+slot2_runtime_fail.bin
+
+Final packaged size:
+
+2392 bytes
+
+This corrected artifact was the image actually programmed into FRAM1
+and used for the successful final execution of TEST 10.
+
+
+5. ARTIFACT INTEGRITY
+
+SHA-256 hashes of all final campaign binaries are stored in:
+
+campaign_sha256.txt
+
+The final runtime-failure source hash is stored in:
+
+runtime_fail_source_sha256.txt
+
+The hash of slot2_runtime_fail.bin in campaign_sha256.txt corresponds
+to the corrected image used for the successful TEST 10 execution.
